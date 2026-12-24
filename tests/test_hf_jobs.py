@@ -63,6 +63,8 @@ def assert_targets_exist(p):
             checked += 1
         elif "-m" in argv[:3]:
             mod = argv[argv.index("-m") + 1]
+            if mod == "pip":  # installed tool, not a project module
+                continue
             base = cwd / Path(*mod.split("."))
             assert base.with_suffix(".py").exists() or (base / "__init__.py").exists(), f"{st['step']}: no module {mod} in {cwd}"
             checked += 1
