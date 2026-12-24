@@ -97,13 +97,19 @@ A camera try-on with seven products and several designs each, including jhumkas,
 a meenakari kada and a matha patti. **Full set** puts everything on at once; the ring and bracelet join when a hand is in view. The 3D pieces are
 original models built from simple shapes in [web/index.html](web/index.html), not copies of any shop's products.
 
-* **Tracking:** MediaPipe hand, face and pose landmarks, smoothed with a One Euro filter. The necklace follows the shoulders.
+* **Tracking:** MediaPipe hand, face, pose and outline models on the graphics chip, smoothed with a One Euro filter.
+* **Earlobes:** a small model of our own (MobileNetV4, [ear/train_ear.py](ear/train_ear.py)) corrects the position. On 27 front-facing ears of
+  people it had not seen, its median miss was 2.3 mm against 9.4 mm for a fixed offset from the face points (marks made by one reader;
+  millimetres assume a face 140 mm wide). Its weights and the marks are not in this repository; without them the page uses the offset.
+* **Fit:** the necklace follows the shoulders and stays below the jaw, the bracelet fits itself to the wrist's outline, and a ring shows only
+  its band when the palm faces the camera.
 * **What is in front:** fingers hide the back of rings and bracelets, the face and a raised hand hide pieces behind them, and hair covers
   earrings and necklaces.
-* **Private:** tracking and drawing run in the browser (MediaPipe and three.js load from jsDelivr). Your camera picture stays on your computer.
+* **See what is tracked:** tick **Show tracked points** for the points and the frame rate.
+* **Private:** tracking and drawing run in the browser (the libraries load from jsDelivr). Your camera picture stays on your computer.
 
 It works without the trained adapter; only **Ask the judge** needs it. The judge learned from flat drawn jewellery, so **its verdicts on these 3D pieces
-are not reliable**: in a test it called a correctly placed 3D ring faulty. Earring and nose pin positions are estimated from face points.
+are not reliable**: in a test it called a correctly placed 3D ring faulty. Nose pin positions are estimated from face points.
 
 ## Judge a picture
 

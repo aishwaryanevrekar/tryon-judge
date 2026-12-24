@@ -4,9 +4,12 @@
         python ear/train_ear.py --pool PATH_TO_POOL
 
 The model sees a square crop near an ear and returns the lobe position in that crop and whether there is an ear at all.
-Positives: earring crops whose lobe point was marked by hand (Open Images, CC BY 2.0). Negatives: nose and hand crops.
+Positives: earring crops whose lobe point was marked by hand (Open Images, CC BY 2.0), side on; and front-facing faces
+(HaGRID) with the lobe marked by eye for this project, kept in model/ear/front_marks.json (not published: it names photos).
+Negatives: nose and hand crops, and front-facing ears that hair covers.
 """
 import argparse
+import hashlib
 import json
 import math
 import random
@@ -36,14 +39,37 @@ def load(pool):
     return ears, others
 
 
+def load_front(path, pool):
+    """Front-facing ears, split by person: one in five is held back for the test."""
+    images, train, test = {}, [], []
+    for e in json.loads(path.read_text()):
+        if e["file"] not in images:
+            images[e["file"]] = Image.open(pool / "img" / e["file"]).convert("RGB")
+        row = dict(e, image=images[e["file"]], crop=0.7 * e["faceW"], anchor=e["lobe"] or e["centre"])
+        (test if int(hashlib.sha1(e["person"].encode()).hexdigest(), 16) % 5 == 0 else train).append(row)
+    return train, test
+
+
+@torch.no_grad()
+def front_score(model, rows, device):
+    """On front-facing ears, cropped round the page's guess as the page does: error in mm (face width taken as 140 mm)."""
+    model.eval()
+    seen = [r for r in rows if r["lobe"]]
+    x = torch.stack([sample(dict(r, anchor=r["guess"]), 1, random.Random(0), False)[0] for r in seen])
+    out = torch.cat([model(x[i:i + 64].to(device)).cpu() for i in range(0, len(x), 64)])
+    where = torch.tensor([[(r["lobe"][k] - r["guess"][k]) / r["crop"] + 0.5 for k in (0, 1)] for r in seen])
+    mm = lambda d: (d.norm(dim=1) * 0.7 * 140)
+    return mm(out[:, :2] - where), mm(where - 0.5), (out[:, 2] > 0).float().mean().item()
+
+
 def sample(row, present, rng, augment):
     """One crop and its answer (x, y in 0..1, present). The crop is turned, squeezed (a head seen from the front) and shifted."""
     image = row["image"]
-    side = min(image.size) * (rng.uniform(0.45, 0.85) if augment else 0.65)
+    side = row.get("crop", min(image.size) * 0.65) * (rng.uniform(0.7, 1.3) if augment else 1.0)
     angle = math.radians(rng.uniform(-25, 25)) if augment else 0.0
-    squeeze = rng.uniform(0.45, 1.0) if augment else 1.0
+    squeeze = rng.uniform(0.75 if "crop" in row else 0.45, 1.0) if augment else 1.0
     flip = augment and rng.random() < 0.5
-    u, v = (rng.uniform(0.22, 0.78), rng.uniform(0.22, 0.78)) if augment else (0.5 + rng.uniform(-0.2, 0.2), 0.5 + rng.uniform(-0.2, 0.2))
+    u, v = (rng.uniform(0.22, 0.78), rng.uniform(0.22, 0.78)) if augment else ((0.5, 0.5) if "guess" in row else (0.5 + rng.uniform(-0.2, 0.2), 0.5 + rng.uniform(-0.2, 0.2)))
     ax, ay = row["anchor"]
     # output pixel -> source pixel: source = anchor + R * scale * (output - where the anchor should land)
     scale = side / SIZE
@@ -106,6 +132,9 @@ def main():
     split = lambda name: [r for r in ears if r["split"] == name]
     train, val, test = split("train"), split("val"), split("test_seen")
     negatives, held_back = others[:200], others[200:]
+    front_train, front_test = load_front(args.out.parent / "front_marks.json", args.pool)
+    front_ears, front_hidden = [r for r in front_train if r["lobe"]], [r for r in front_train if not r["lobe"]]
+    print(f"front: {len(front_ears)} train ears, {len(front_hidden)} hidden, {sum(bool(r['lobe']) for r in front_test)} test ears", flush=True)
     print(f"{len(train)} train, {len(val)} val, {len(test)} test earlobes, device {device}", flush=True)
 
     model = EarNet().to(device)
@@ -116,7 +145,8 @@ def main():
     for epoch in range(args.epochs):
         model.train()
         for _ in range(30):
-            items = [(rng.choice(train), 1) for _ in range(48)] + [(rng.choice(negatives), 0) for _ in range(16)]
+            items = [(rng.choice(train), 1) for _ in range(20)] + [(rng.choice(front_ears), 1) for _ in range(30)]
+            items += [(rng.choice(negatives), 0) for _ in range(8)] + [(rng.choice(front_hidden), 0) for _ in range(6)]
             x, y = batch(items, rng, True)
             out, y = model(x.to(device)), y.to(device)
             ear = y[:, 2] == 1
@@ -125,13 +155,17 @@ def main():
         if epoch % 5 == 4 or epoch == args.epochs - 1:
             med, p90, middle, right = score(model, val, held_back, device, 7)
             print(f"epoch {epoch + 1}: val median {med:.3f}, 90% under {p90:.3f}, presence right {right:.1%}", flush=True)
-            if med < best:
-                best, best_state = med, {k: v.cpu().clone() for k, v in model.state_dict().items()}
+            front_mm = front_score(model, front_train, device)[0].median().item()
+            if med + front_mm / 100 < best:
+                best, best_state = med + front_mm / 100, {k: v.cpu().clone() for k, v in model.state_dict().items()}
 
     model.load_state_dict(best_state)
     med, p90, middle, right = score(model.to(device), test, held_back, device, 11)
     print(f"TEST ({len(test)} unseen people): median error {med:.3f} of the crop, 90% under {p90:.3f}; "
           f"guessing the middle gives {middle:.3f}; presence right {right:.1%}")
+    model_mm, guess_mm, found = front_score(model, front_test, device)
+    print(f"FRONT TEST ({len(model_mm)} ears of unseen people): median miss {model_mm.median():.1f} mm (old guess {guess_mm.median():.1f} mm), "
+          f"90% within {model_mm.quantile(0.9):.1f} mm (old guess {guess_mm.quantile(0.9):.1f} mm), ear recognised {found:.0%}")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     torch.onnx.export(model.cpu().eval(), torch.zeros(1, 3, SIZE, SIZE), str(args.out), input_names=["image"],
                       output_names=["lobe"], dynamic_axes={"image": {0: "n"}, "lobe": {0: "n"}}, opset_version=17, dynamo=False)

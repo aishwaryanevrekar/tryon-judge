@@ -465,7 +465,8 @@ function faceAnchors(lm, kind) {
   const width = 0.085 * faceW, out = [];                  // earrings: the face mesh has no lobe point, so this is an estimate
   for (const [jaw, other] of [[177, 401], [401, 177]]) {
     if (flat(L(jaw).sub(L(1))) < 0.42 * faceW) continue;  // turned away
-    const p = L(jaw).addScaledVector(L(jaw).sub(L(other)), 0.05).addScaledVector(down, -0.25 * width).addScaledVector(front, -0.07 * faceW);
+    const p = L(jaw).addScaledVector(L(jaw).sub(L(other)), 0.05).addScaledVector(down, -0.25 * width).addScaledVector(front, -0.07 * faceW)
+      .addScaledVector(down, 0.059 * faceW).addScaledVector(L(jaw).sub(L(other)).normalize(), -0.021 * faceW);   // measured on marked ears
     const id = "earring" + jaw, guess = p.clone(), fix = earFix.get(id);
     const ax = V(right.x, right.y, 0).normalize(), ay = V(down.x, down.y, 0).normalize();
     if (fix) p.addScaledVector(ax, fix.x * faceW).addScaledVector(ay, fix.y * faceW);
