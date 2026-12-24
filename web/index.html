@@ -249,7 +249,7 @@ function build(kind, style) {
     if (style === "Drop") { const d = lathe([[0, -0.3], [0.05, -0.16], [0.1, 0.02], [0.09, 0.1], [0, 0.14]], 24, paint); d.scale.z = 0.25; item.add(d); }
     if (style === "Cluster") { dot(0.09, 0, 0.03); for (const [x, y] of [[0, -0.13], [0, -0.22], [-0.1, -0.08], [0.1, -0.08]]) item.add(brilliant(0.04, s, x, y, 0.02)); }
   } else {
-    chain(item, curveOf([[0, -1.55, 0], [0, -0.75, 0], [0, 0.02, 0]]), 30, 0.035, m);
+    chain(item, curveOf([[0, -0.85, -0.2], [0, -0.4, 0], [0, 0.02, 0]]), 17, 0.035, m);
     if (style === "Matha patti") {
       item.add(kundan(0.2, s, 0, 0.3, 0.05));
       for (let i = -2; i <= 2; i++) item.add(drop(0.05, pearl, i * 0.11, 0.66 - Math.abs(i) * 0.04, 0.03));
@@ -363,6 +363,18 @@ function handAnchor(lm, kind) {
   return { p: k[0].clone().addScaledVector(fore, 0.22 * palmL), along: fore, front: normal, width: 0.72 * palmW };
 }
 
+/* Where the forehead's centre line meets the hair, found by walking up from between the brows. */
+function hairline(from, down, step, far) {
+  const mask = hairMask.value?.image;
+  if (!mask) return null;
+  for (let d = step; d < far; d += step) {
+    const x = Math.round((from.x - down.x * d) / W * mask.width), y = Math.round((from.y - down.y * d) / H * mask.height);
+    if (x < 0 || y < 0 || x >= mask.width || y >= mask.height) return null;
+    if (mask.data[y * mask.width + x] === 1) return from.clone().addScaledVector(down, -d);
+  }
+  return null;
+}
+
 function faceAnchors(lm, kind) {
   const L = i => px(lm[i]);
   const down = L(152).sub(L(10)).normalize();
@@ -372,7 +384,11 @@ function faceAnchors(lm, kind) {
   const faceW = L(234).distanceTo(L(454)), eyeGap = L(133).distanceTo(L(362));
   const at = (p, width) => ({ p, along: down, front, width });
   if (kind === "bindi") return [at(L(9).addScaledVector(front, 0.05 * eyeGap), eyeGap)];
-  if (kind === "maang_tikka") return [at(L(10).addScaledVector(down, -0.45 * eyeGap), eyeGap)];
+  if (kind === "maang_tikka") {   // the pendant hangs just below the hairline; without a visible one, below the top of the face mesh
+    const edge = hairline(L(9), down, 0.04 * eyeGap, 2.6 * eyeGap) ?? L(10);
+    if (edge.distanceTo(L(9)) < 0.5 * eyeGap) return [at(L(10), eyeGap)];   // hair over the brows: no forehead to measure
+    return [at(edge.addScaledVector(down, -0.05 * eyeGap), eyeGap)];
+  }
   if (kind === "nose_pin") {
     const half = L(64).distanceTo(L(294)) / 2;
     const [wing, outer] = L(64).distanceTo(L(4)) > L(294).distanceTo(L(4)) ? [64, 48] : [294, 278];
@@ -435,7 +451,7 @@ function find(source, now, all = false) {
       else if (seen.face) faceAnchors(seen.face, k).forEach((a, i) => add(k, a, i));
     }
   }
-  if (out.some(a => a.kind === "earring" || a.kind === "necklace") && (due(3, 2) || !hairOn.value)) hairFrom(source, now);
+  if (out.some(a => a.kind === "earring" || a.kind === "necklace" || a.kind === "maang_tikka") && (due(3, 2) || !hairOn.value)) hairFrom(source, now);
   tick++;
   return out;
 }
