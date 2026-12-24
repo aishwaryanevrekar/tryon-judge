@@ -87,14 +87,25 @@ worst, at 68.7 % accuracy. The likely cause is that 4,323 of the 4,363 ring and 
 
 **Next:** ring and bracelet training photos are now turned by random angles. The model has not been retrained yet, so whether this fixes it is unknown.
 
-## Run it
+## Live try-on
+
+```bash
+uv run web.py                  # opens a page; allow the camera
+```
+
+The jewellery follows your hand or face, and the finger or wrist hides the back of rings and bracelets. Choose the product, metal and stone, and
+change size, position or tilt. Tracking and drawing run in the browser with MediaPipe and three.js (loaded from jsDelivr); the camera picture stays
+on your computer. It works without the trained adapter; only the **Ask the judge** button needs it. Earring and necklace positions are estimated
+from face points, so they are the least exact.
+
+## Judge a picture
 
 ```bash
 uv run demo.py                 # opens a page: put jewellery on your own photo, or judge a finished try-on picture
 uv run demo.py picture.jpg     # prints the verdict and saves picture_judged.jpg
 ```
 
-The demo needs the trained adapter in `model/lora`, **which is not published**, so it will not run from a fresh clone. It downloads the base
+This demo needs the trained adapter in `model/lora`, **which is not published**, so it will not run from a fresh clone. It downloads the base
 model once (about 4.5 GB), and pictures stay on your computer.
 
 To run something without the adapter, the [drawn-picture pipeline](docs/drawn_pipeline.md) makes data, trains a CNN baseline and has a Colab
@@ -115,7 +126,8 @@ notebook for the LoRA. The tests need no model downloads: `pip install torch tor
 | `train/`, `hf_jobs/` | Training, and the scripts that run it on Hugging Face Jobs |
 | `baseline/` | CNN baselines |
 | `eval/`, `core/` | Metrics, reports, the output format |
-| `demo.py`, `app.py` | Local demo, and a simpler Gradio app |
+| `web.py`, `web/` | Live try-on in the browser |
+| `demo.py`, `app.py` | Judging demo, and a simpler Gradio app |
 | `reports/`, `docs/` | Results, [every job with its cost](docs/run_log.md), [round 1](reports/round1/report.md) |
 
 ## Related work
