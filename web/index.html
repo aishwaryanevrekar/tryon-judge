@@ -11,7 +11,7 @@
   h1 { margin: 0; font: 500 19px/1.2 ui-serif, Georgia, serif; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
   #stage { position: relative; width: min(100%, calc((100vh - 300px) * var(--ar))); min-width: min(100%, 420px); aspect-ratio: var(--ar); border-radius: 20px; overflow: hidden; background: var(--card); }
   #mirror { position: absolute; inset: 0; transform: scaleX(-1); }
-  #cam, #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #cam, #shown, #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   #gl { filter: drop-shadow(0 2px 3px rgba(25, 10, 0, .45)); }
   #status { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); padding: 7px 16px; border-radius: 16px; background: rgba(18,15,22,.72); backdrop-filter: blur(8px); text-align: center; white-space: pre-line; }
   #status:empty { display: none; }
@@ -44,7 +44,7 @@
 <body>
 <h1>TryOn-Judge</h1>
 <div id="stage">
-  <div id="mirror"><video id="cam" playsinline muted></video><canvas id="gl"></canvas></div>
+  <div id="mirror"><video id="cam" playsinline muted></video><canvas id="shown"></canvas><canvas id="gl"></canvas></div>
   <div id="status" role="status">Starting…</div>
   <div id="actions">
     <button id="photo">Take photo</button>
@@ -55,6 +55,7 @@
   <nav id="kinds"></nav>
   <div id="designs"></div>
   <div class="row"><span id="metals" class="swatches" aria-label="Metal"></span><span id="gems" class="swatches" aria-label="Stone"></span></div>
+  <label style="display:block; text-align:center; margin:.6rem 0; opacity:.8"><input type="checkbox" id="dots"> Show tracked points</label>
   <details>
     <summary>Put it on wrong, to test the judge</summary>
     <div class="row">
@@ -66,6 +67,7 @@
 </div>
 <script type="module">
 import * as THREE from "three";
+import * as ort from "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.wasm.min.mjs";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { FilesetResolver, HandLandmarker, FaceLandmarker, PoseLandmarker, ImageSegmenter } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 
@@ -96,7 +98,7 @@ function underHair(material) {
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, { hairMask, hairOn, screen });
     shader.fragmentShader = "uniform sampler2D hairMask; uniform float hairOn; uniform vec2 screen;\n" + shader.fragmentShader.replace("void main() {",
-      "void main() {\n  if (hairOn > 0.5) { float c = texture2D(hairMask, vec2(gl_FragCoord.x / screen.x, 1.0 - gl_FragCoord.y / screen.y)).r * 255.0; if (c > 0.5 && c < 1.5) discard; }");
+      "void main() {\n  if (hairOn > 0.5) { if (texture2D(hairMask, vec2(gl_FragCoord.x / screen.x, 1.0 - gl_FragCoord.y / screen.y)).r > 0.5) discard; }");
   };
   material.customProgramCacheKey = () => "under-hair";
   return material;
@@ -352,7 +354,7 @@ const mix = (a, b, t) => a.clone().lerp(b, t);
    Where the edges are not clear (fingers touching, a sleeve), the estimate from the hand points stays. */
 const fitted = new Map();   // id -> smoothed { size: measured / estimated, shift: off centre, in widths }
 function outline(a, id) {
-  const mask = hairMask.value?.image;
+  const mask = classes;
   if (!mask) return a;
   const across = V(-a.along.y, a.along.x, 0).normalize();
   const skin = d => {
@@ -390,7 +392,7 @@ function handAnchor(lm, kind, side) {
 
 /* Where the forehead's centre line meets the hair, found by walking up from between the brows. */
 function hairline(from, down, step, far) {
-  const mask = hairMask.value?.image;
+  const mask = classes;
   if (!mask) return null;
   for (let d = step; d < far; d += step) {
     const x = Math.round((from.x - down.x * d) / W * mask.width), y = Math.round((from.y - down.y * d) / H * mask.height);
@@ -398,6 +400,46 @@ function hairline(from, down, step, far) {
     if (mask.data[y * mask.width + x] === 1) return from.clone().addScaledVector(down, -d);
   }
   return null;
+}
+
+/* Our own small model looks at a crop around each guessed earlobe and says where the lobe really is (ear/train_ear.py). */
+ort.env.wasm.wasmPaths = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+ort.env.wasm.numThreads = 1;
+const earCrop = Object.assign(document.createElement("canvas"), { width: 160, height: 160 }), earInk = earCrop.getContext("2d", { willReadFrequently: true });
+const earFix = new Map();   // id -> how far the lobe is from the guess, in face widths
+let earNet = null, earBusy = false;
+async function lookForEars(source, ears) {
+  if (!earNet || earBusy) return;
+  earBusy = true;
+  try {
+    const n = 160 * 160, data = new Float32Array(ears.length * 3 * n), mean = [0.485, 0.456, 0.406], std = [0.229, 0.224, 0.225];
+    ears.forEach((a, e) => {
+      const side = 0.7 * a.faceW;
+      earInk.fillStyle = "#7f7f7f"; earInk.fillRect(0, 0, 160, 160);
+      earInk.drawImage(source, a.guess.x - side / 2, a.guess.y - side / 2, side, side, 0, 0, 160, 160);
+      const d = earInk.getImageData(0, 0, 160, 160).data;
+      for (let c = 0; c < 3; c++) for (let i = 0; i < n; i++) data[(e * 3 + c) * n + i] = (d[i * 4 + c] / 255 - mean[c]) / std[c];
+    });
+    const { lobe } = await earNet.run({ image: new ort.Tensor("float32", data, [ears.length, 3, 160, 160]) });
+    ears.forEach((a, e) => {
+      const [u, v, there] = lobe.data.slice(e * 3, e * 3 + 3), side = 0.7 * a.faceW;
+      const off = V((u - 0.5) * side, (v - 0.5) * side, 0), x = off.dot(a.ax) / a.faceW, y = off.dot(a.ay) / a.faceW;
+      if (there <= 0 || Math.hypot(x, y) > 0.3) { earFix.delete(a.id); return; }   // no ear to be seen: keep the guess
+      const old = earFix.get(a.id) ?? { x, y };
+      earFix.set(a.id, { x: old.x + 0.5 * (x - old.x), y: old.y + 0.5 * (y - old.y), found: a.guess.clone().add(off) });
+    });
+  } finally { earBusy = false; }
+}
+
+/* What is being tracked, drawn as dots on the picture. */
+function dots() {
+  if (!$("dots").checked) return;
+  const c = shown.getContext("2d"), r = Math.max(1.5, W / 500);
+  const dot = (x, y, size, colour) => { c.fillStyle = colour; c.beginPath(); c.arc(x, y, size, 0, 7); c.fill(); };
+  seen.face?.forEach(l => dot(l.x * W, l.y * H, 0.6 * r, "#4fd1ff"));
+  seen.hands?.landmarks.forEach(h => h.forEach(l => dot(l.x * W, l.y * H, 1.5 * r, "#ffd24f")));
+  if (kind === "set" || kind === "necklace") for (const i of [11, 12]) if (seen.pose?.[i]) dot(seen.pose[i].x * W, seen.pose[i].y * H, 3 * r, "#ff5fd2");
+  if (kind === "set" || kind === "earring") for (const f of earFix.values()) dot(f.found.x, f.found.y, 2.5 * r, "#3dff6e");
 }
 
 function faceAnchors(lm, kind) {
@@ -424,7 +466,10 @@ function faceAnchors(lm, kind) {
   for (const [jaw, other] of [[177, 401], [401, 177]]) {
     if (flat(L(jaw).sub(L(1))) < 0.42 * faceW) continue;  // turned away
     const p = L(jaw).addScaledVector(L(jaw).sub(L(other)), 0.05).addScaledVector(down, -0.25 * width).addScaledVector(front, -0.07 * faceW);
-    out.push({ ...at(p, width), id: "earring" + jaw });
+    const id = "earring" + jaw, guess = p.clone(), fix = earFix.get(id);
+    const ax = V(right.x, right.y, 0).normalize(), ay = V(down.x, down.y, 0).normalize();
+    if (fix) p.addScaledVector(ax, fix.x * faceW).addScaledVector(ay, fix.y * faceW);
+    out.push({ ...at(p, width), id, guess, faceW, ax, ay });
   }
   return out;
 }
@@ -450,15 +495,24 @@ function neckAnchor(lm, face) {
 
 /* ---------- tracking ---------- */
 let hands, faces, poses, parts, tick = 0, seen = { hands: null, face: null, pose: null };
+const tiny = document.createElement("canvas"), tinyInk = tiny.getContext("2d");
+let classes = null;   // what each point of the small picture is: 1 hair, 2 body skin, 3 face skin
 function hairFrom(source, now) {
-  const result = parts.segmentForVideo(source, now), mask = result.categoryMask;
-  if (hairMask.value?.image.width !== mask.width || hairMask.value?.image.height !== mask.height) {
+  const height = Math.round(256 * H / W);
+  if (tiny.width !== 256 || tiny.height !== height) { tiny.width = 256; tiny.height = height; }
+  tinyInk.drawImage(source, 0, 0, 256, height);   // the model sees 256 points across anyway
+  const result = parts.segmentForVideo(tiny, now), mask = result.categoryMask;
+  if (classes?.width !== mask.width || classes?.height !== mask.height) {
+    classes = { width: mask.width, height: mask.height, data: new Uint8Array(mask.width * mask.height) };
     hairMask.value?.dispose();
     hairMask.value = new THREE.DataTexture(new Uint8Array(mask.width * mask.height), mask.width, mask.height, THREE.RedFormat, THREE.UnsignedByteType);
     hairMask.value.unpackAlignment = 1;
+    hairMask.value.magFilter = hairMask.value.minFilter = THREE.LinearFilter;
   }
-  hairMask.value.image.data.set(mask.getAsUint8Array()); hairMask.value.needsUpdate = true;
-  hairOn.value = 1; result.close();
+  classes.data.set(mask.getAsUint8Array()); result.close();
+  const hair = hairMask.value.image.data;
+  for (let i = 0; i < hair.length; i++) hair[i] = classes.data[i] === 1 ? 255 : 0;
+  hairMask.value.needsUpdate = true; hairOn.value = 1;
 }
 
 /* Everything that is wanted and visible, each with its kind and an id that stays the same from frame to frame.
@@ -468,7 +522,7 @@ function find(source, now, all = false) {
   const add = (k, a, id) => out.push({ ...a, kind: k, id: a.id ?? k + id });
   const due = (n, at) => all || tick % n === at;
   if (wanted.length) {
-    if (due(2, 0) || !seen.hands) seen.hands = hands.detectForVideo(source, now);
+    if (HAND.includes(kind) || due(2, 0) || !seen.hands) seen.hands = hands.detectForVideo(source, now);
     const r = seen.hands;
     r.landmarks.forEach((lm, i) => { for (const k of HAND) if (wanted.includes(k)) { const side = r.handedness[i]?.[0]?.categoryName ?? i; add(k, outline(handAnchor(lm, k, side), k + side), side); } });
   }
@@ -483,7 +537,9 @@ function find(source, now, all = false) {
       else if (seen.face) faceAnchors(seen.face, k).forEach((a, i) => add(k, a, i));
     }
   }
-  if (out.some(a => a.kind !== "bindi" && a.kind !== "nose_pin") && (due(3, 2) || !hairOn.value)) hairFrom(source, now);
+  if (out.some(a => a.kind !== "bindi" && a.kind !== "nose_pin") && (due(5, 2) || !hairOn.value)) hairFrom(source, now);
+  const ears = out.filter(a => a.kind === "earring");
+  if (ears.length && due(3, 0)) lookForEars(source, ears).catch(e => console.error(e));
   tick++;
   return out;
 }
@@ -495,17 +551,16 @@ let filteredAt = 0;
 function steady(found) {
   const now = performance.now(), dt = Math.min(0.2, Math.max(1 / 120, (now - filteredAt) / 1000));
   filteredAt = now;
-  for (const h of held.values()) h.lost++;
-  for (const a of found) {
+    for (const a of found) {
     const o = held.get(a.id);
-    if (!o || o.kind !== a.kind) { held.set(a.id, { ...a, raw: a.p.clone(), speed: V(), lost: 0 }); continue; }
+    if (!o || o.kind !== a.kind) { held.set(a.id, { ...a, raw: a.p.clone(), speed: V(), at: now }); continue; }
     o.speed.lerp(a.p.clone().sub(o.raw).divideScalar(dt * a.width), smoothing(1, dt));   // in widths per second
     o.raw.copy(a.p);
-    const t = smoothing(0.9 + 1.4 * o.speed.length(), dt);
+    const t = smoothing(1 + 4 * o.speed.length(), dt);
     o.p.lerp(a.p, t); o.along.lerp(a.along, t).normalize(); o.front.lerp(a.front, t).normalize(); o.width += t * (a.width - o.width);
-    o.lost = 0;
+    o.at = now;
   }
-  for (const [id, h] of held) if (h.lost > 6 || (kind !== "set" && h.kind !== kind)) held.delete(id);
+  for (const [id, h] of held) if (now - h.at > 180 || (kind !== "set" && h.kind !== kind)) held.delete(id);
   return [...held.values()];
 }
 
@@ -591,7 +646,8 @@ function light(source) {
 
 /* ---------- loop ---------- */
 const video = $("cam");
-let source = video, current = [];   // source is the camera, or a still picture when testing
+const shown = $("shown");
+let source = video, current = [];   // source is the frame on screen, or a still picture when testing
 let busy = false, keepUntil = 0;
 const say = (t, seconds = 0) => { if (performance.now() < keepUntil && !seconds) return; $("status").textContent = t; keepUntil = seconds ? performance.now() + seconds * 1000 : 0; };
 function hint(on) {
@@ -599,15 +655,19 @@ function hint(on) {
   return kind === "set" && !on.some(a => HAND.includes(a.kind)) ? "Raise a hand to add the ring and bracelet" : "";
 }
 let lastTime = -1;
+let rate = 0, drawnAt = 0;
 function frame() {
   if (video.readyState >= 2 && video.currentTime !== lastTime) {
     lastTime = video.currentTime;
     try {
       if (tick % 20 === 0) light(video);
-      current = steady(find(video, performance.now()));
+      shown.getContext("2d").drawImage(video, 0, 0, W, H);
+      current = steady(find(shown, performance.now()));
+      dots();
       place(current);
       draw();
-      if (!busy) say(hint(current));
+      const t = performance.now(); rate += 0.1 * (1000 / Math.max(1, t - drawnAt) - rate); drawnAt = t;
+      if (!busy) say($("dots").checked ? `${rate.toFixed(0)} frames a second. ${hint(current)}` : hint(current));
     } catch (e) { console.error(e); say("Tracking problem: " + e.message); }
   }
   requestAnimationFrame(frame);
@@ -644,12 +704,17 @@ $("judge").onclick = async () => {
 async function start() {
   say("Loading tracking…");
   const files = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
-  const base = name => ({ baseOptions: { modelAssetPath: "/models/" + name }, runningMode: "VIDEO" });
-  hands = await HandLandmarker.createFromOptions(files, { ...base("hand_landmarker.task"), numHands: 2 });
-  faces = await FaceLandmarker.createFromOptions(files, { ...base("face_landmarker.task"), numFaces: 1 });
-  poses = await PoseLandmarker.createFromOptions(files, base("pose_landmarker_lite.task"));
-  parts = await ImageSegmenter.createFromOptions(files, { ...base("selfie_multiclass_256x256.tflite"), outputCategoryMask: true, outputConfidenceMasks: false });
+  // on the graphics chip: several times faster than the default, the processor
+  const load = async (Task, name, extra = {}) => {
+    const on = delegate => Task.createFromOptions(files, { baseOptions: { modelAssetPath: "/models/" + name, delegate }, runningMode: "VIDEO", ...extra });
+    try { return await on("GPU"); } catch (e) { console.warn(name + " runs on the processor", e); return on("CPU"); }
+  };
+  hands = await load(HandLandmarker, "hand_landmarker.task", { numHands: 2 });
+  faces = await load(FaceLandmarker, "face_landmarker.task", { numFaces: 1 });
+  poses = await load(PoseLandmarker, "pose_landmarker_lite.task");
+  parts = await load(ImageSegmenter, "selfie_multiclass_256x256.tflite", { outputCategoryMask: true, outputConfidenceMasks: false });
   makeMasks();
+  earNet = await ort.InferenceSession.create("/models/ear.onnx").catch(() => null);
   const test = new URLSearchParams(location.search).get("test");
   if (test) {   // a still picture instead of the camera, for checking
     const [k, d] = test.split(":"); kind = k; if (d) design[k] = +d;
@@ -661,7 +726,9 @@ async function start() {
     video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720, facingMode: "user" } });
     await video.play();
     W = video.videoWidth; H = video.videoHeight;
+    shown.width = W; shown.height = H; source = shown;
   }
+  shown.width = W; shown.height = H;
   main.renderer.setSize(W, H, false); screen.value.set(W, H);
   camera3.right = W; camera3.top = H; camera3.updateProjectionMatrix();
   document.documentElement.style.setProperty("--ar", W / H);
@@ -670,9 +737,9 @@ async function start() {
   light(source);
   let n = 0;
   const still = () => {
-    current = find(source, performance.now(), true); place(current); draw();
+    current = find(source, performance.now(), true); dots(); place(current); draw();
     say(current.length ? "found " + current.length : "not found");
-    if (++n < 4) requestAnimationFrame(still);
+    if (++n < 16) setTimeout(still, 60);
   };
   still();
 }

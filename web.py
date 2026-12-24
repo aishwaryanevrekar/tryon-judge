@@ -52,6 +52,8 @@ def handler(adapter: str, test_image: Path | None):
 
         def translate_path(self, path):
             name = path.split("?")[0]
+            if name == "/models/ear.onnx":   # our own earlobe model (ear/train_ear.py); the page manages without it
+                return str(ROOT / "model" / "ear" / "ear.onnx")
             if name in {f"/models/{n}" for n in TRACKERS}:
                 return str(MODELS / name.rsplit("/", 1)[1])
             if name == "/test.jpg" and test_image:
