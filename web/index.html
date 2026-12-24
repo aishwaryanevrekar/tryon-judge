@@ -348,6 +348,29 @@ const px = l => V(l.x * W, l.y * H, -l.z * W);            // picture pixels: x r
 const flat = v => Math.hypot(v.x, v.y);
 const mix = (a, b, t) => a.clone().lerp(b, t);
 
+/* Outline mask: look across a finger or wrist for the two edges of the skin, to centre the piece and size it.
+   Where the edges are not clear (fingers touching, a sleeve), the estimate from the hand points stays. */
+const fitted = new Map();   // id -> smoothed { size: measured / estimated, shift: off centre, in widths }
+function outline(a, id) {
+  const mask = hairMask.value?.image;
+  if (!mask) return a;
+  const across = V(-a.along.y, a.along.x, 0).normalize();
+  const skin = d => {
+    const x = Math.round((a.p.x + across.x * d) / W * mask.width), y = Math.round((a.p.y + across.y * d) / H * mask.height);
+    const c = x >= 0 && y >= 0 && x < mask.width && y < mask.height ? mask.data[y * mask.width + x] : 0;
+    return c === 2 || c === 3;
+  };
+  const step = Math.max(1, 0.02 * a.width), edge = way => { for (let d = step; d < 0.9 * a.width; d += step) if (!skin(way * d)) return d; return null; };
+  const one = skin(0) ? edge(1) : null, two = skin(0) ? edge(-1) : null;
+  const o = fitted.get(id) ?? { size: 1, shift: 0 };
+  if (one && two) {
+    const size = (one + two) / a.width, shift = (one - two) / 2 / a.width;
+    if (size > 0.7 && size < 1.35 && Math.abs(shift) < 0.25) { o.size += 0.15 * (size - o.size); o.shift += 0.15 * (shift - o.shift); }
+  }
+  fitted.set(id, o);
+  return { ...a, p: a.p.clone().addScaledVector(across, o.shift * a.width), width: a.width * o.size };
+}
+
 function handAnchor(lm, kind) {
   const k = lm.map(px), dist = (a, b) => flat(k[a].clone().sub(k[b]));
   const palmW = k[5].distanceTo(k[17]), palmL = k[9].distanceTo(k[0]);
@@ -398,7 +421,7 @@ function faceAnchors(lm, kind) {
   const width = 0.085 * faceW, out = [];                  // earrings: the face mesh has no lobe point, so this is an estimate
   for (const [jaw, other] of [[177, 401], [401, 177]]) {
     if (flat(L(jaw).sub(L(1))) < 0.42 * faceW) continue;  // turned away
-    const p = L(jaw).addScaledVector(L(jaw).sub(L(other)), 0.05).addScaledVector(down, -0.25 * width);
+    const p = L(jaw).addScaledVector(L(jaw).sub(L(other)), 0.05).addScaledVector(down, -0.25 * width).addScaledVector(front, -0.07 * faceW);
     out.push({ ...at(p, width), id: "earring" + jaw });
   }
   return out;
@@ -438,7 +461,7 @@ function find(source, now, all = false) {
   if (wanted.length) {
     if (due(2, 0) || !seen.hands) seen.hands = hands.detectForVideo(source, now);
     const r = seen.hands;
-    r.landmarks.forEach((lm, i) => { for (const k of HAND) if (wanted.includes(k)) add(k, handAnchor(lm, k), r.handedness[i]?.[0]?.categoryName ?? i); });
+    r.landmarks.forEach((lm, i) => { for (const k of HAND) if (wanted.includes(k)) { const side = r.handedness[i]?.[0]?.categoryName ?? i; add(k, outline(handAnchor(lm, k), k + side), side); } });
   }
   seen.face = undefined;
   if (wanted.some(k => FACE.includes(k))) {
@@ -451,7 +474,7 @@ function find(source, now, all = false) {
       else if (seen.face) faceAnchors(seen.face, k).forEach((a, i) => add(k, a, i));
     }
   }
-  if (out.some(a => a.kind === "earring" || a.kind === "necklace" || a.kind === "maang_tikka") && (due(3, 2) || !hairOn.value)) hairFrom(source, now);
+  if (out.some(a => a.kind !== "bindi" && a.kind !== "nose_pin") && (due(3, 2) || !hairOn.value)) hairFrom(source, now);
   tick++;
   return out;
 }
