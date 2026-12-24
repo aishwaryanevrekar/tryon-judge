@@ -5,15 +5,36 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TryOn-Judge live try-on</title>
 <style>
-  body { margin: 0; font: 15px/1.4 system-ui, sans-serif; background: #14121a; color: #f2eff6; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 12px; }
-  #stage { position: relative; width: min(100%, 960px); transform: scaleX(-1); }
-  #cam, #gl { width: 100%; display: block; border-radius: 12px; }
-  #gl { position: absolute; inset: 0; height: 100%; }
-  nav, .row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
-  button { font: inherit; color: inherit; background: #2a2634; border: 1px solid #453f55; border-radius: 999px; padding: 7px 14px; cursor: pointer; }
-  button[aria-pressed="true"] { background: #e8c66a; color: #1c1608; border-color: #e8c66a; }
-  .dot { width: 30px; height: 30px; padding: 0; }
-  #status { min-height: 1.4em; text-align: center; max-width: 900px; }
+  :root { --bg: #120f16; --card: #1d1924; --line: #362f42; --text: #f4efe6; --soft: #a79fb3; --gold: #e3c27a; --ar: 1.7778; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; font: 14px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px 12px; }
+  h1 { margin: 0; font: 500 19px/1.2 ui-serif, Georgia, serif; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+  #stage { position: relative; width: min(100%, calc((100vh - 300px) * var(--ar))); min-width: min(100%, 420px); aspect-ratio: var(--ar); border-radius: 20px; overflow: hidden; background: var(--card); }
+  #mirror { position: absolute; inset: 0; transform: scaleX(-1); }
+  #cam, #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #gl { filter: drop-shadow(0 2px 3px rgba(25, 10, 0, .45)); }
+  #status { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); padding: 7px 16px; border-radius: 16px; background: rgba(18,15,22,.72); backdrop-filter: blur(8px); text-align: center; white-space: pre-line; }
+  #status:empty { display: none; }
+  #actions { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+  button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 7px 15px; cursor: pointer; }
+  button:hover { border-color: var(--gold); }
+  #actions button { background: rgba(18,15,22,.72); backdrop-filter: blur(8px); font-size: 13px; }
+  #actions #photo { background: var(--text); color: var(--bg); font-weight: 600; }
+  #panel { width: min(100%, 960px); display: flex; flex-direction: column; gap: 10px; }
+  #kinds, #designs { display: flex; gap: 8px; overflow-x: auto; padding: 2px; justify-content: safe center; }
+  #kinds button { flex: none; }
+  #kinds button[aria-pressed="true"] { background: var(--gold); color: #1c1608; border-color: var(--gold); font-weight: 600; }
+  #designs { min-height: 122px; align-items: stretch; }
+  #designs button { flex: none; width: 104px; border-radius: 16px; padding: 6px 4px; font-size: 12px; color: var(--soft); }
+  #designs button[aria-pressed="true"] { border-color: var(--gold); color: var(--text); background: #2b2532; }
+  #designs img { width: 86px; height: 86px; display: block; margin: 0 auto; border-radius: 12px; background: radial-gradient(#6d6478, #2b2532); }
+  #designs p { margin: auto; color: var(--soft); text-align: center; max-width: 520px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px 22px; justify-content: center; align-items: center; }
+  .swatches { display: flex; gap: 8px; align-items: center; }
+  .dot { width: 28px; height: 28px; padding: 0; outline-offset: 2px; }
+  .dot[aria-pressed="true"] { outline: 2px solid var(--text); }
+  summary { cursor: pointer; color: var(--soft); text-align: center; font-size: 13px; }
+  details .row { padding-top: 8px; }
 </style>
 <script type="importmap">{ "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
@@ -21,94 +42,305 @@
 } }</script>
 </head>
 <body>
-<nav id="kinds"></nav>
-<div id="stage"><video id="cam" playsinline muted></video><canvas id="gl"></canvas></div>
-<div id="status">Starting…</div>
-<div class="row">
-  <span id="metals" class="row"></span><span id="gems" class="row"></span>
-  <label>Size <input id="size" type="range" min="0.6" max="1.8" step="0.05" value="1"></label>
-  <label>Move <input id="move" type="range" min="-1.5" max="1.5" step="0.05" value="0"></label>
-  <label>Tilt <input id="tilt" type="range" min="-75" max="75" step="5" value="0"></label>
-  <button id="judge">Ask the judge</button>
+<h1>TryOn-Judge</h1>
+<div id="stage">
+  <div id="mirror"><video id="cam" playsinline muted></video><canvas id="gl"></canvas></div>
+  <div id="status" role="status">Starting…</div>
+  <div id="actions">
+    <button id="photo">Take photo</button>
+    <button id="judge">Ask the judge</button>
+  </div>
+</div>
+<div id="panel">
+  <nav id="kinds"></nav>
+  <div id="designs"></div>
+  <div class="row"><span id="metals" class="swatches" aria-label="Metal"></span><span id="gems" class="swatches" aria-label="Stone"></span></div>
+  <details>
+    <summary>Put it on wrong, to test the judge</summary>
+    <div class="row">
+      <label>Size <input id="size" type="range" min="0.6" max="1.8" step="0.05" value="1"></label>
+      <label>Move <input id="move" type="range" min="-1.5" max="1.5" step="0.05" value="0"></label>
+      <label>Tilt <input id="tilt" type="range" min="-75" max="75" step="5" value="0"></label>
+    </div>
+  </details>
 </div>
 <script type="module">
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { FilesetResolver, HandLandmarker, FaceLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+import { FilesetResolver, HandLandmarker, FaceLandmarker, PoseLandmarker, ImageSegmenter } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
 
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const KINDS = { ring: "Ring", bracelet: "Bracelet", earring: "Earrings", necklace: "Necklace", nose_pin: "Nose pin", bindi: "Bindi", maang_tikka: "Maang tikka" };
+const HAND = ["ring", "bracelet"], FACE = ["earring", "necklace", "nose_pin", "bindi", "maang_tikka"];
+const KINDS = { set: "Full set", ring: "Rings", bracelet: "Bracelets", earring: "Earrings", necklace: "Necklaces", nose_pin: "Nose pins", bindi: "Bindis", maang_tikka: "Maang tikkas" };
+const DESIGNS = {
+  ring: ["Solitaire", "Cocktail", "Halo", "Pavé band", "Twin band"],
+  bracelet: ["Meenakari kada", "Bangles", "Beads", "Kada", "Tennis"],
+  earring: ["Jhumka", "Chandbali", "Stud", "Drop", "Hoop"],
+  necklace: ["Kundan choker", "Temple coins", "Rani haar", "Mangalsutra", "Pendant chain", "Pearls"],
+  nose_pin: ["Pearl nath", "Stud", "Flower", "Nath"],
+  bindi: ["Round", "Drop", "Cluster"],
+  maang_tikka: ["Matha patti", "Medallion", "Teardrop", "Chandbali"],
+};
 const METALS = { Gold: 0xd9a93f, Silver: 0xd9dde2, "Rose gold": 0xd98b72, Black: 0x2a2a2e };
-const GEMS = { Ruby: 0xc8102e, Emerald: 0x0f8a55, Sapphire: 0x1d4fb8, Pearl: 0xf4efe4, "No stone": null };
-let kind = "ring", metal = "Gold", gem = "Ruby";
+const GEMS = { Ruby: 0xc8102e, Emerald: 0x0f8a55, Sapphire: 0x1d4fb8, Diamond: 0xeaf4ff, "No stone": null };
+let kind = "set", metal = "Gold", gem = "Ruby";
+const design = Object.fromEntries(Object.keys(DESIGNS).map(k => [k, 0]));
+
+/* ---------- jewellery, built from simple shapes ----------
+   Units are "anchor widths" (1 = width of the finger, wrist, lobe, half nose, eye gap or neck).
+   x is across, y runs along the limb or downwards, z comes towards the camera. */
+const hairMask = { value: null }, hairOn = { value: 0 }, screen = { value: new THREE.Vector2(1, 1) };
+/* parts made with this are not drawn where the camera sees hair, so hair lies over earrings and necklaces */
+function underHair(material) {
+  material.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, { hairMask, hairOn, screen });
+    shader.fragmentShader = "uniform sampler2D hairMask; uniform float hairOn; uniform vec2 screen;\n" + shader.fragmentShader.replace("void main() {",
+      "void main() {\n  if (hairOn > 0.5) { float c = texture2D(hairMask, vec2(gl_FragCoord.x / screen.x, 1.0 - gl_FragCoord.y / screen.y)).r * 255.0; if (c > 0.5 && c < 1.5) discard; }");
+  };
+  material.customProgramCacheKey = () => "under-hair";
+  return material;
+}
+const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
+const ball = (r, m, x, y, z) => mesh(new THREE.SphereGeometry(r, 20, 14), m, x, y, z);
+const torus = (r, tube, m, x, y, z, arc) => mesh(new THREE.TorusGeometry(r, tube, 14, 72, arc), m, x, y, z);
+const lathe = (points, segments, m) => mesh(new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), segments), m);
+/* a cut stone facing the camera */
+const brilliant = (r, m, x = 0, y = 0, z = 0) => { const s = lathe([[0, -0.6], [0.55, -0.27], [1, 0], [0.84, 0.19], [0.55, 0.34], [0, 0.34]], 12, m); s.rotation.x = Math.PI / 2; s.scale.setScalar(r); s.position.set(x, y, z); return s; };
+/* writes depth only: stands in for the finger or wrist, so it hides whatever is behind it */
+const hider = (rx, rz, length) => { const o = mesh(new THREE.CylinderGeometry(1, 1, 1, 40, 1, true), new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })); o.scale.set(rx, length, rz); o.renderOrder = -1; return o; };
+const curveOf = pts => new THREE.CatmullRomCurve3(pts.map(p => V(...p)));
+function along(group, curve, n, make) { for (let i = 0; i < n; i++) { const o = make(i); o.position.copy(curve.getPointAt(i / (n - 1))); group.add(o); } }
+function chain(group, curve, n, size, m) {
+  const link = new THREE.TorusGeometry(size, size * 0.32, 8, 16);
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n, o = mesh(link, m);
+    o.position.copy(curve.getPointAt(t));
+    o.quaternion.setFromUnitVectors(V(1, 0, 0), curve.getTangentAt(t));
+    o.rotateX(i % 2 ? Math.PI / 2 : 0); o.scale.x = 1.4; group.add(o);
+  }
+}
+
+function build(kind, style) {
+  const item = new THREE.Group(), limb = new THREE.Group(), jewel = GEMS[gem] != null;
+  const hair = kind === "earring" || kind === "necklace" ? underHair : m => m;
+  const m = hair(new THREE.MeshStandardMaterial({ color: METALS[metal], metalness: 1, roughness: 0.2, side: THREE.DoubleSide }));
+  const s = hair(new THREE.MeshPhysicalMaterial({ color: GEMS[gem] ?? METALS[metal], metalness: jewel ? 0.55 : 1, roughness: 0.02, clearcoat: 1, flatShading: true, envMapIntensity: 2.2 }));
+  const pearl = hair(new THREE.MeshPhysicalMaterial({ color: 0xf6f0e4, roughness: 0.22, metalness: 0.15, clearcoat: 1 }));
+  const black = hair(new THREE.MeshStandardMaterial({ color: 0x141318, roughness: 0.15, metalness: 0.6 }));
+  const loop = (r, tube, flatten = 1, y = 0) => { const t = torus(r, tube, m, 0, y, 0); t.rotation.x = Math.PI / 2; t.scale.y = flatten; return t; };
+  const onFront = (rx, rz, a) => [rx * Math.cos(a), 0, rz * Math.sin(a)];
+  const polki = hair(new THREE.MeshPhysicalMaterial({ color: 0xf2f6ff, metalness: 0.7, roughness: 0.04, clearcoat: 1, flatShading: true, envMapIntensity: 2.4 }));
+  const enamel = c => hair(new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.12, metalness: 0.2, clearcoat: 1 }));
+  const green = enamel(0x0c6b47), red = enamel(0x9c1029);
+  /* a flat polished stone in a gold rim with a ring of tiny grains */
+  const kundan = (r, stoneMaterial, x, y, z, tall = 1) => {
+    const g = new THREE.Group(), gemShape = ball(r, stoneMaterial, 0, 0, 0); gemShape.scale.z = 0.45;
+    g.add(gemShape, torus(r * 1.08, r * 0.17, m, 0, 0, 0));
+    for (let i = 0; i < 14; i++) g.add(ball(r * 0.13, m, r * 1.33 * Math.cos(i / 7 * Math.PI), r * 1.33 * Math.sin(i / 7 * Math.PI), 0));
+    g.position.set(x, y, z); g.scale.y = tall; return g;
+  };
+  const drop = (r, material, x, y, z) => { const d = ball(r, material, x, y, z); d.scale.y = 1.45; return d; };
+
+  if (kind === "ring") {
+    if (style === "Twin band") item.add(loop(0.56, 0.045, 0.86, -0.09), loop(0.56, 0.045, 0.86, 0.09), brilliant(0.11, s, 0, 0, 0.55));
+    else item.add(loop(0.56, style === "Pavé band" ? 0.085 : 0.06, 0.86));
+    if (style === "Solitaire") {
+      item.add(brilliant(0.23, s, 0, 0, 0.62));
+      for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) item.add(ball(0.035, m, x * 0.15, y * 0.15, 0.66));
+    }
+    if (style === "Halo") {
+      item.add(brilliant(0.16, s, 0, 0, 0.62), torus(0.2, 0.03, m, 0, 0, 0.58));
+      for (let i = 0; i < 12; i++) item.add(brilliant(0.045, s, 0.2 * Math.cos(i / 6 * Math.PI), 0.2 * Math.sin(i / 6 * Math.PI), 0.63));
+    }
+    if (style === "Cocktail") {
+      item.add(kundan(0.22, s, 0, 0, 0.62, 1.3));
+      for (let i = 0; i < 8; i++) item.add(brilliant(0.075, polki, 0.34 * Math.cos(i / 4 * Math.PI), 0.4 * Math.sin(i / 4 * Math.PI), 0.58));
+    }
+    if (style === "Pavé band") for (let i = 1; i < 14; i++) { const [x, y, z] = onFront(0.6, 0.6, i / 14 * Math.PI); item.add(brilliant(0.055, s, x, y, z)); }
+    limb.add(hider(0.5, 0.42, 1.6));
+  } else if (kind === "bracelet") {
+    const ringOf = (n, f) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; item.add(f(...onFront(0.57, 0.43, a), a, i)); } };
+    if (style === "Meenakari kada") {
+      item.add(loop(0.575, 0.06, 2.1), loop(0.6, 0.028, 0.8, -0.15), loop(0.6, 0.028, 0.8, 0.15));
+      ringOf(26, (x, y, z, a, i) => { const d = ball(0.055, i % 2 ? green : red, x * 1.1, y, z * 1.1); d.scale.y = 1.3; return d; });
+      ringOf(52, (x, y, z) => ball(0.016, m, x * 1.11, 0.1, z * 1.11)); ringOf(52, (x, y, z) => ball(0.016, m, x * 1.11, -0.1, z * 1.11));
+    }
+    if (style === "Beads") { ringOf(56, (x, y, z) => ball(0.038, m, x, y, z)); if (jewel) item.add(ball(0.085, s, 0, 0, 0.45)); }
+    if (style === "Kada") item.add(loop(0.57, 0.065, 0.76), loop(0.575, 0.025, 0.76, -0.085), loop(0.575, 0.025, 0.76, 0.085), brilliant(0.11, s, 0, 0, 0.47));
+    if (style === "Tennis") ringOf(48, (x, y, z) => { const o = brilliant(0.044, s); const g = new THREE.Group(); g.add(o, torus(0.046, 0.012, m, 0, 0, 0)); g.position.set(x, y, z); g.lookAt(2 * x, y, 2 * z); return g; });
+    if (style === "Bangles") [m, red, m, green, m, red, m].forEach((c, i) => { const b = loop(0.57, c === m ? 0.02 : 0.033, 0.76, (i - 3) * 0.085); b.material = c; item.add(b); });
+    limb.add(hider(0.52, 0.38, 1.4));
+  } else if (kind === "necklace") {
+    const long = curveOf([[-0.52, -0.42, 0], [-0.45, -0.1, 0.3], [-0.25, 0.14, 0.45], [0, 0.24, 0.5], [0.25, 0.14, 0.45], [0.45, -0.1, 0.3], [0.52, -0.42, 0]]);
+    const short = curveOf([[-0.52, -0.42, 0], [-0.35, -0.29, 0.38], [0, -0.22, 0.5], [0.35, -0.29, 0.38], [0.52, -0.42, 0]]);
+    if (style === "Kundan choker") {
+      along(item, short, 46, () => ball(0.014, m, 0, 0, 0));
+      for (let i = 0; i < 11; i++) {
+        const t = (i + 0.5) / 11, p = short.getPointAt(t), r = 0.03 + 0.022 * Math.sin(t * Math.PI);
+        item.add(kundan(r, i % 2 ? polki : s, p.x, p.y + 0.05, p.z + 0.02, 1.25), torus(0.008, 0.004, m, p.x, p.y + 0.05 + r * 1.9, p.z), drop(r * 0.42, pearl, p.x, p.y + 0.05 + r * 2.5, p.z + 0.02));
+      }
+    }
+    if (style === "Temple coins") {
+      chain(item, long, 70, 0.012, m);
+      for (let i = 0; i < 15; i++) {
+        const t = 0.14 + 0.72 * i / 14, p = long.getPointAt(t), r = 0.028 + 0.02 * Math.sin(i / 14 * Math.PI);
+        const coin = mesh(new THREE.CylinderGeometry(r, r, 0.012, 24), m, p.x, p.y + r, p.z + 0.015); coin.rotation.x = Math.PI / 2;
+        item.add(coin, torus(r * 0.82, r * 0.12, m, p.x, p.y + r, p.z + 0.024), ball(r * 0.34, m, p.x, p.y + r, p.z + 0.025), ball(r * 0.22, m, p.x, p.y + r * 2.25, p.z + 0.02));
+      }
+      item.add(kundan(0.07, s, 0, 0.37, 0.54));
+      for (let i = -2; i <= 2; i++) item.add(drop(0.019, m, i * 0.04, 0.48 - Math.abs(i) * 0.012, 0.54));
+    }
+    if (style === "Rani haar") {
+      const deep = curveOf([[-0.52, -0.42, 0], [-0.5, 0.05, 0.3], [-0.3, 0.52, 0.45], [0, 0.72, 0.5], [0.3, 0.52, 0.45], [0.5, 0.05, 0.3], [0.52, -0.42, 0]]);
+      along(item, long, 52, i => ball(0.022, i % 3 ? pearl : m, 0, 0, 0));
+      along(item, deep, 74, i => ball(0.022, i % 4 ? pearl : green, 0, 0, 0));
+      for (let i = 1; i < 6; i++) { const p = deep.getPointAt(i / 6); item.add(kundan(0.038, i % 2 ? s : polki, p.x, p.y, p.z + 0.03)); }
+      item.add(kundan(0.085, s, 0, 0.86, 0.54, 1.15));
+      for (let i = -2; i <= 2; i++) item.add(drop(0.02, pearl, i * 0.045, 1.02 - Math.abs(i) * 0.016, 0.54));
+    }
+    if (style === "Pendant chain") {
+      chain(item, long, 74, 0.014, m);
+      item.add(torus(0.028, 0.009, m, 0, 0.27, 0.5), torus(0.085, 0.016, m, 0, 0.37, 0.5), brilliant(0.072, s, 0, 0.37, 0.52));
+    }
+    if (style === "Pearls") along(item, long, 41, () => ball(0.031, pearl, 0, 0, 0));
+    if (style === "Mangalsutra") {
+      along(item, long, 72, i => ball(0.016, i % 9 < 7 ? black : m, 0, 0, 0));
+      for (const x of [-0.05, 0.05]) { const cup = lathe([[0, 0.05], [0.04, 0.035], [0.055, 0]], 18, m); cup.rotation.x = -Math.PI / 2; cup.position.set(x, 0.3, 0.52); item.add(cup); }
+      item.add(ball(0.02, s, 0, 0.3, 0.55));
+    }
+  } else if (kind === "earring") {
+    if (style === "Stud") item.add(brilliant(0.36, s, 0, 0, 0.1), torus(0.38, 0.07, m, 0, 0, 0.05));
+    if (style === "Drop") { const drop = ball(0.34, s, 0, 1.3, 0); drop.scale.y = 1.4; item.add(ball(0.18, m, 0, 0, 0), torus(0.02, 0.02, m, 0, 0.3, 0), mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.75, 8), m, 0, 0.45, 0), torus(0.2, 0.05, m, 0, 0.8, 0), drop); }
+    if (style === "Hoop") { item.add(torus(0.62, 0.07, m, 0, 0.62, 0), brilliant(0.14, s, 0, 1.24, 0.05)); }
+    if (style === "Jhumka") {
+      item.add(kundan(0.27, s, 0, 0, 0.05));
+      for (let i = 0; i < 6; i++) item.add(ball(0.11, polki, 0.46 * Math.cos(i / 3 * Math.PI), 0.46 * Math.sin(i / 3 * Math.PI), 0));
+      item.add(ball(0.1, green, 0, 0.62, 0), ball(0.08, m, 0, 0.8, 0));
+      const dome = lathe([[0, 0], [0.34, 0.07], [0.6, 0.3], [0.74, 0.66], [0.8, 0.86], [0.94, 0.98]], 30, m); dome.position.y = 0.86; item.add(dome);
+      for (let i = 0; i < 18; i++) {
+        const a = i / 9 * Math.PI, x = Math.cos(a), z = Math.sin(a);
+        item.add(ball(0.065, m, 0.94 * x, 1.85, 0.94 * z), ball(0.085, i % 2 ? red : green, 0.76 * x, 1.52, 0.76 * z), drop(0.1, pearl, 0.9 * x, 2.08, 0.9 * z));
+      }
+    }
+    if (style === "Chandbali") {
+      item.add(kundan(0.25, s, 0, 0, 0.05), ball(0.09, m, 0, 0.45, 0));
+      const moon = torus(0.82, 0.15, m, 0, 1.25, 0, Math.PI * 1.3); moon.rotation.z = -Math.PI * 0.15;
+      const inner = torus(0.55, 0.05, m, 0, 1.2, 0, Math.PI * 1.2); inner.rotation.z = -Math.PI * 0.1;
+      item.add(moon, inner, kundan(0.2, polki, 0, 1.1, 0.08));
+      for (let i = 0; i < 9; i++) {
+        const a = Math.PI * (0.06 + 0.11 * i), x = Math.cos(a), y = Math.sin(a);
+        item.add(ball(0.09, i % 2 ? polki : s, 0.82 * x, 1.25 + 0.82 * y, 0.13), drop(0.1, pearl, 1.12 * x, 1.33 + 1.12 * y, 0));
+      }
+    }
+  } else if (kind === "nose_pin") {
+    if (style === "Pearl nath") {
+      item.add(torus(0.6, 0.035, m, 0.05, 0.55, 0.05), kundan(0.11, s, 0, 1.02, 0.12));
+      for (let i = 0; i < 9; i++) { const a = Math.PI * (0.55 + 0.09 * i); item.add(ball(0.085, pearl, 0.05 + 0.6 * Math.cos(a), 0.55 + 0.6 * Math.sin(a), 0.1)); }
+      for (const x of [-0.14, 0.14]) item.add(ball(0.065, green, x, 1.2, 0.12));
+    }
+    if (style === "Stud") item.add(brilliant(0.17, s), torus(0.18, 0.04, m, 0, 0, 0));
+    if (style === "Flower") { item.add(brilliant(0.1, s, 0, 0, 0.08)); for (let i = 0; i < 6; i++) item.add(ball(0.075, m, 0.18 * Math.cos(i / 3 * Math.PI), 0.18 * Math.sin(i / 3 * Math.PI), 0)); }
+    if (style === "Nath") item.add(torus(0.52, 0.045, m, 0, 0.5, 0.1), ball(0.09, pearl, -0.3, 0.92, 0.1), brilliant(0.1, s, 0, 1.02, 0.14), ball(0.09, pearl, 0.3, 0.92, 0.1));
+  } else if (kind === "bindi") {
+    const paint = new THREE.MeshStandardMaterial({ color: jewel && gem !== "Diamond" ? GEMS[gem] : 0x8a0a20, roughness: 0.35 });
+    const dot = (r, x, y) => { const d = ball(r, paint, x, y, 0); d.scale.z = 0.25; item.add(d); };
+    if (style === "Round") dot(0.13, 0, 0);
+    if (style === "Drop") { const d = lathe([[0, -0.3], [0.05, -0.16], [0.1, 0.02], [0.09, 0.1], [0, 0.14]], 24, paint); d.scale.z = 0.25; item.add(d); }
+    if (style === "Cluster") { dot(0.09, 0, 0.03); for (const [x, y] of [[0, -0.13], [0, -0.22], [-0.1, -0.08], [0.1, -0.08]]) item.add(brilliant(0.04, s, x, y, 0.02)); }
+  } else {
+    chain(item, curveOf([[0, -1.55, 0], [0, -0.75, 0], [0, 0.02, 0]]), 30, 0.035, m);
+    if (style === "Matha patti") {
+      item.add(kundan(0.2, s, 0, 0.3, 0.05));
+      for (let i = -2; i <= 2; i++) item.add(drop(0.05, pearl, i * 0.11, 0.66 - Math.abs(i) * 0.04, 0.03));
+      for (const side of [-1, 1]) {
+        const band = curveOf([[0, 0.05, 0], [side * 0.55, -0.12, -0.05], [side * 1.15, 0.08, -0.25], [side * 1.6, 0.5, -0.6]]);
+        along(item, band, 34, i => ball(i % 2 ? 0.04 : 0.03, i % 2 ? pearl : m, 0, 0, 0));
+        for (const t of [0.3, 0.62]) { const q = band.getPointAt(t); item.add(kundan(0.07, t > 0.5 ? s : polki, q.x, q.y, q.z + 0.03)); }
+      }
+    }
+    if (style === "Medallion") item.add(torus(0.25, 0.055, m, 0, 0.27, 0), brilliant(0.2, s, 0, 0.27, 0.06), ball(0.09, pearl, 0, 0.66, 0));
+    if (style === "Teardrop") { const d = lathe([[0, 0], [0.08, 0.14], [0.22, 0.4], [0.2, 0.52], [0, 0.6]], 8, s); d.scale.z = 0.4; item.add(d, torus(0.07, 0.025, m, 0, 0.02, 0), ball(0.075, pearl, 0, 0.7, 0)); }
+    if (style === "Chandbali") {
+      const moon = torus(0.3, 0.07, m, 0, 0.36, 0, Math.PI * 1.35); moon.rotation.z = -Math.PI * 0.175;
+      item.add(moon, brilliant(0.14, s, 0, 0.28, 0.05));
+      for (let i = 0; i < 5; i++) { const a = Math.PI * (0.15 + 0.175 * i); item.add(ball(0.065, pearl, 0.39 * Math.cos(a), 0.36 + 0.39 * Math.sin(a), 0)); }
+    }
+  }
+  const root = new THREE.Group(); root.add(limb, item); root.userData.item = item; return root;
+}
+
+/* ---------- renderers ---------- */
+function stage3d(canvas) {
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  const scene = new THREE.Scene();
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(0.5, 1, 2); scene.add(sun);
+  return { renderer, scene };
+}
+const main = stage3d($("gl"));
+const camera3 = new THREE.OrthographicCamera(0, 1, 1, 0, -5000, 5000);
+main.renderer.autoClear = false;
+const handScene = new THREE.Scene();
+handScene.environment = main.scene.environment;
+for (const [x, y, z, power] of [[0.5, 1, 2, 1.6], [-1.5, 0.3, 1, 0.9], [1.2, -0.6, 0.8, 0.6]]) {   // extra lamps, for glints
+  const lamp = new THREE.DirectionalLight(0xfff6ea, power); lamp.position.set(x, y, z); handScene.add(lamp);
+  if (z !== 2) main.scene.add(lamp.clone());
+}
+const pool = new Map();   // one model per item on screen, by id
+function rebuild() { for (const g of pool.values()) g.removeFromParent(); pool.clear(); }
+
+/* pictures of the designs for the picker, drawn once by their own small renderer */
+const thumbs = stage3d(document.createElement("canvas"));
+thumbs.renderer.setSize(172, 172, false);
+const thumbCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, -50, 50);
+function picture(k, style) {
+  const root = build(k, style), shown = root.userData.item;
+  root.rotation.set(k === "ring" || k === "bracelet" ? 0.55 : 0, 0, Math.PI);
+  if (k === "maang_tikka") for (const o of shown.children) o.visible = !(Math.abs(o.position.x) < 1e-6 && o.position.y < -0.05);   // the long chain
+  thumbs.scene.add(root); root.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  shown.children.filter(o => o.visible).forEach(o => box.expandByObject(o));
+  const c = box.getCenter(V()), size = box.getSize(V());
+  const half = Math.max(size.x, size.y) * 0.58;
+  Object.assign(thumbCamera, { left: c.x - half, right: c.x + half, top: c.y + half, bottom: c.y - half });
+  thumbCamera.updateProjectionMatrix();
+  thumbs.renderer.render(thumbs.scene, thumbCamera);
+  thumbs.scene.remove(root);
+  return thumbs.renderer.domElement.toDataURL();
+}
 
 /* ---------- controls ---------- */
 function choices(box, items, get, set, paint) {
   for (const key of Object.keys(items)) {
     const b = document.createElement("button");
     b.dataset.key = key;
-    if (paint) { b.className = "dot"; b.title = b.ariaLabel = key; b.style.background = items[key] == null ? "transparent" : "#" + items[key].toString(16).padStart(6, "0"); b.style.outlineOffset = "2px"; if (items[key] == null) b.textContent = "∅"; }
+    if (paint) { b.className = "dot"; b.title = b.ariaLabel = key; b.style.background = items[key] == null ? "transparent" : "#" + items[key].toString(16).padStart(6, "0"); if (items[key] == null) b.textContent = "∅"; }
     else b.textContent = items[key];
     b.onclick = () => { set(key); mark(); };
     $(box).append(b);
   }
-  const mark = () => { for (const b of $(box).children) { const on = b.dataset.key === get(); b.setAttribute("aria-pressed", on); if (paint) b.style.outline = on ? "2px solid #fff" : "none"; } };
+  const mark = () => { for (const b of $(box).children) b.setAttribute("aria-pressed", b.dataset.key === get()); };
   mark();
 }
-choices("kinds", KINDS, () => kind, k => { kind = k; rebuild(); });
-choices("metals", METALS, () => metal, k => { metal = k; rebuild(); }, true);
-choices("gems", GEMS, () => gem, k => { gem = k; rebuild(); }, true);
-
-/* ---------- 3D ---------- */
-const renderer = new THREE.WebGLRenderer({ canvas: $("gl"), alpha: true, antialias: true, preserveDrawingBuffer: true });
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-const scene = new THREE.Scene();
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(1, 1, 2); scene.add(sun);
-const camera3 = new THREE.OrthographicCamera(0, 1, 1, 0, -5000, 5000);
-
-const shiny = () => new THREE.MeshStandardMaterial({ color: METALS[metal], metalness: 1, roughness: 0.22 });
-const stone = () => new THREE.MeshPhysicalMaterial({ color: GEMS[gem] ?? METALS[metal], metalness: GEMS[gem] == null ? 1 : 0.15, roughness: 0.05, clearcoat: 1 });
-const mesh = (g, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); return o; };
-/* writes depth only: stands in for the finger, wrist or neck, so it hides whatever is behind it */
-const hider = (rx, rz, length) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 40, 1, true), new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })); o.scale.set(rx, length, rz); o.renderOrder = -1; return o; };
-
-/* Every item is built in "anchor widths" (1 = width of the finger, wrist, lobe, nose half-width, eye gap or neck).
-   x is across, y runs along the limb or downwards, z comes towards the camera. */
-function build() {
-  const item = new THREE.Group(), limb = new THREE.Group(), m = shiny(), s = stone(), jewel = GEMS[gem] != null;
-  const loop = (r, tube, flatten = 1) => { const t = mesh(new THREE.TorusGeometry(r, tube, 16, 90), m); t.rotation.x = Math.PI / 2; t.scale.y = flatten; return t; };
-  if (kind === "ring") {
-    item.add(loop(0.56, 0.07, 0.86));
-    if (jewel) item.add(mesh(new THREE.OctahedronGeometry(0.17, 1), s, 0, 0, 0.56), loop(0.56, 0.02).translateZ(0.1));
-    limb.add(hider(0.5, 0.42, 1.6));
-  } else if (kind === "bracelet") {
-    for (let i = 0; i < 56; i++) { const a = i / 56 * Math.PI * 2; item.add(mesh(new THREE.SphereGeometry(0.038, 16, 12), m, 0.57 * Math.cos(a), 0, 0.43 * Math.sin(a))); }
-    if (jewel) item.add(mesh(new THREE.SphereGeometry(0.085, 24, 16), s, 0, 0, 0.45));
-    limb.add(hider(0.52, 0.38, 1.4));
-  } else if (kind === "necklace") {
-    const curve = new THREE.CatmullRomCurve3([V(-0.52, -0.42, 0), V(-0.45, -0.1, 0.3), V(-0.25, 0.14, 0.45), V(0, 0.24, 0.5), V(0.25, 0.14, 0.45), V(0.45, -0.1, 0.3), V(0.52, -0.42, 0)]);
-    for (let i = 0; i <= 90; i++) item.add(mesh(new THREE.SphereGeometry(0.019, 12, 8), m).translateX(curve.getPoint(i / 90).x).translateY(curve.getPoint(i / 90).y).translateZ(curve.getPoint(i / 90).z));
-    const drop = mesh(new THREE.OctahedronGeometry(0.07, 1), s, 0, 0.33, 0.5); drop.scale.y = 1.4; item.add(drop);
-  } else if (kind === "earring") {
-    item.add(mesh(new THREE.SphereGeometry(0.2, 24, 16), m));
-    const drop = mesh(new THREE.SphereGeometry(0.34, 24, 16), s, 0, 1.25, 0); drop.scale.y = 1.35;
-    item.add(mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.75, 8), m, 0, 0.45, 0), drop, mesh(new THREE.TorusGeometry(0.2, 0.05, 10, 30), m, 0, 0.78, 0));
-  } else if (kind === "nose_pin") {
-    item.add(mesh(new THREE.OctahedronGeometry(0.17, 1), s), mesh(new THREE.TorusGeometry(0.19, 0.045, 10, 30), m));
-  } else if (kind === "bindi") {
-    const dot = mesh(new THREE.SphereGeometry(0.14, 30, 20), new THREE.MeshStandardMaterial({ color: GEMS[gem] ?? 0x7a0a1e, roughness: 0.4 })); dot.scale.z = 0.25;
-    item.add(dot);
-    if (jewel) item.add(mesh(new THREE.OctahedronGeometry(0.05, 1), stone(), 0, 0, 0.06));
-  } else {
-    item.add(mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.5, 8), m, 0, -0.75, 0), mesh(new THREE.TorusGeometry(0.25, 0.055, 14, 40), m, 0, 0.26, 0),
-      mesh(new THREE.OctahedronGeometry(0.2, 2), s, 0, 0.26, 0), mesh(new THREE.SphereGeometry(0.09, 20, 14), m, 0, 0.66, 0));
+function picker() {
+  $("designs").replaceChildren();
+  if (kind === "set") {
+    $("designs").append(Object.assign(document.createElement("p"), { textContent: "Everything at once. Sit facing the camera, and raise a hand for the ring and bracelet. Hair covers jewellery as it would in real life, so tuck it behind your ears for the earrings. Open a product to choose its design." }));
+    return;
   }
-  const root = new THREE.Group(); root.add(limb, item); root.userData.item = item; return root;
+  DESIGNS[kind].forEach((name, i) => {
+    const b = document.createElement("button"), img = document.createElement("img");
+    img.src = picture(kind, name); img.alt = "";
+    b.append(img, name); b.setAttribute("aria-pressed", design[kind] === i);
+    b.onclick = () => { design[kind] = i; rebuild(); for (const o of $("designs").children) o.setAttribute("aria-pressed", o === b); };
+    $("designs").append(b);
+  });
 }
-let pool = [];
-function rebuild() { for (const g of pool) scene.remove(g); pool = []; }
+choices("kinds", KINDS, () => kind, k => { kind = k; rebuild(); picker(); });
+choices("metals", METALS, () => metal, k => { metal = k; rebuild(); picker(); }, true);
+choices("gems", GEMS, () => gem, k => { gem = k; rebuild(); picker(); }, true);
 
 /* ---------- where each item goes (same points as the training pictures, synth/pools.py) ---------- */
 let W = 640, H = 480;
@@ -116,7 +348,7 @@ const px = l => V(l.x * W, l.y * H, -l.z * W);            // picture pixels: x r
 const flat = v => Math.hypot(v.x, v.y);
 const mix = (a, b, t) => a.clone().lerp(b, t);
 
-function handAnchor(lm) {
+function handAnchor(lm, kind) {
   const k = lm.map(px), dist = (a, b) => flat(k[a].clone().sub(k[b]));
   const palmW = k[5].distanceTo(k[17]), palmL = k[9].distanceTo(k[0]);
   const normal = k[5].clone().sub(k[0]).cross(k[17].clone().sub(k[0])).normalize();
@@ -131,7 +363,7 @@ function handAnchor(lm) {
   return { p: k[0].clone().addScaledVector(fore, 0.22 * palmL), along: fore, front: normal, width: 0.72 * palmW };
 }
 
-function faceAnchors(lm) {
+function faceAnchors(lm, kind) {
   const L = i => px(lm[i]);
   const down = L(152).sub(L(10)).normalize();
   const right = L(454).sub(L(234)).normalize();
@@ -140,7 +372,7 @@ function faceAnchors(lm) {
   const faceW = L(234).distanceTo(L(454)), eyeGap = L(133).distanceTo(L(362));
   const at = (p, width) => ({ p, along: down, front, width });
   if (kind === "bindi") return [at(L(9).addScaledVector(front, 0.05 * eyeGap), eyeGap)];
-  if (kind === "maang_tikka") return [at(L(10).addScaledVector(down, -0.1 * eyeGap), eyeGap)];
+  if (kind === "maang_tikka") return [at(L(10).addScaledVector(down, -0.45 * eyeGap), eyeGap)];
   if (kind === "nose_pin") {
     const half = L(64).distanceTo(L(294)) / 2;
     const [wing, outer] = L(64).distanceTo(L(4)) > L(294).distanceTo(L(4)) ? [64, 48] : [294, 278];
@@ -150,26 +382,94 @@ function faceAnchors(lm) {
   const width = 0.085 * faceW, out = [];                  // earrings: the face mesh has no lobe point, so this is an estimate
   for (const [jaw, other] of [[177, 401], [401, 177]]) {
     if (flat(L(jaw).sub(L(1))) < 0.42 * faceW) continue;  // turned away
-    const p = L(jaw).addScaledVector(L(jaw).sub(L(other)), 0.05).addScaledVector(down, 0.09 * width);
-    out.push(at(p, width));
+    const p = L(jaw).addScaledVector(L(jaw).sub(L(other)), 0.05).addScaledVector(down, -0.25 * width);
+    out.push({ ...at(p, width), id: "earring" + jaw });
   }
   return out;
 }
 
-/* ---------- loop ---------- */
-const video = $("cam");
-let source = video;   // the camera, or a still picture when testing
-let hands, faces, smooth = [], lost = 0, current = [];
+/* A necklace rests on the body, so it follows the shoulders and stays put when the head turns. */
+function neckAnchor(lm) {
+  if (!lm || Math.min(lm[11].visibility, lm[12].visibility) < 0.5) return null;
+  const k = lm.map(px), mouth = mix(k[9], k[10], 0.5), middle = mix(k[11], k[12], 0.5), across = k[11].clone().sub(k[12]);
+  across.z *= 0.3;                                        // depth from one camera is rough
+  const down = V(-across.y, across.x, 0).normalize();     // square to the shoulder line
+  if (down.y < 0) down.negate();
+  const front = across.clone().normalize().cross(down).normalize();
+  if (front.z < 0) front.negate();
+  return { p: mix(middle, mouth, 0.2), along: down, front, width: 0.36 * flat(across) };
+}
+
+/* ---------- tracking ---------- */
+let hands, faces, poses, parts, tick = 0, seen = { hands: null, face: null, pose: null };
+function hairFrom(source, now) {
+  const result = parts.segmentForVideo(source, now), mask = result.categoryMask;
+  if (hairMask.value?.image.width !== mask.width || hairMask.value?.image.height !== mask.height) {
+    hairMask.value?.dispose();
+    hairMask.value = new THREE.DataTexture(new Uint8Array(mask.width * mask.height), mask.width, mask.height, THREE.RedFormat, THREE.UnsignedByteType);
+    hairMask.value.unpackAlignment = 1;
+  }
+  hairMask.value.image.data.set(mask.getAsUint8Array()); hairMask.value.needsUpdate = true;
+  hairOn.value = 1; result.close();
+}
+
+/* Everything that is wanted and visible, each with its kind and an id that stays the same from frame to frame.
+   The slower models take turns, so the picture stays smooth. */
+function find(source, now, all = false) {
+  const wanted = kind === "set" ? [...FACE, ...HAND] : [kind], out = [];
+  const add = (k, a, id) => out.push({ ...a, kind: k, id: a.id ?? k + id });
+  const due = (n, at) => all || tick % n === at;
+  if (wanted.length) {
+    if (due(2, 0) || !seen.hands) seen.hands = hands.detectForVideo(source, now);
+    const r = seen.hands;
+    r.landmarks.forEach((lm, i) => { for (const k of HAND) if (wanted.includes(k)) add(k, handAnchor(lm, k), r.handedness[i]?.[0]?.categoryName ?? i); });
+  }
+  seen.face = undefined;
+  if (wanted.some(k => FACE.includes(k))) {
+    seen.face = faces.detectForVideo(source, now).faceLandmarks[0];
+    if (wanted.includes("necklace") && (due(3, 1) || !seen.pose)) seen.pose = poses.detectForVideo(source, now).landmarks[0];
+    for (const k of FACE) {
+      if (!wanted.includes(k)) continue;
+      const neck = k === "necklace" && neckAnchor(seen.pose);
+      if (neck) add(k, neck, 0);                           // the face is the fallback when no shoulders are in view
+      else if (seen.face) faceAnchors(seen.face, k).forEach((a, i) => add(k, a, i));
+    }
+  }
+  if (out.some(a => a.kind === "earring" || a.kind === "necklace") && (due(3, 2) || !hairOn.value)) hairFrom(source, now);
+  tick++;
+  return out;
+}
+
+const held = new Map();   // id -> filtered anchor, kept for a few frames when tracking blinks
+/* One Euro filter (Casiez et al., 2012): a low cut-off while still, so nothing shakes; a higher one while moving, so nothing lags. */
+const smoothing = (cutoff, dt) => 1 / (1 + 1 / (2 * Math.PI * cutoff * dt));
+let filteredAt = 0;
+function steady(found) {
+  const now = performance.now(), dt = Math.min(0.2, Math.max(1 / 120, (now - filteredAt) / 1000));
+  filteredAt = now;
+  for (const h of held.values()) h.lost++;
+  for (const a of found) {
+    const o = held.get(a.id);
+    if (!o || o.kind !== a.kind) { held.set(a.id, { ...a, raw: a.p.clone(), speed: V(), lost: 0 }); continue; }
+    o.speed.lerp(a.p.clone().sub(o.raw).divideScalar(dt * a.width), smoothing(1, dt));   // in widths per second
+    o.raw.copy(a.p);
+    const t = smoothing(0.9 + 1.4 * o.speed.length(), dt);
+    o.p.lerp(a.p, t); o.along.lerp(a.along, t).normalize(); o.front.lerp(a.front, t).normalize(); o.width += t * (a.width - o.width);
+    o.lost = 0;
+  }
+  for (const [id, h] of held) if (h.lost > 6 || (kind !== "set" && h.kind !== kind)) held.delete(id);
+  return [...held.values()];
+}
 
 function place(anchors) {
-  while (pool.length < anchors.length) { const g = build(); pool.push(g); scene.add(g); }
-  pool.forEach((g, i) => {
-    g.visible = i < anchors.length;
-    if (!g.visible) return;
-    const a = anchors[i];
+  for (const g of pool.values()) g.visible = false;
+  for (const a of anchors) {
+    let g = pool.get(a.id);
+    if (!g) { g = build(a.kind, DESIGNS[a.kind][design[a.kind]]); pool.set(a.id, g); (HAND.includes(a.kind) ? handScene : main.scene).add(g); }
+    g.visible = true;
     const flip = v => V(v.x, -v.y, v.z);                  // picture y points down, 3D y points up
     let y = flip(a.along).normalize();
-    if (kind === "earring") y = V(0, -1, 0);              // earrings hang with gravity
+    if (a.kind === "earring") y = V(0, -1, 0);            // earrings hang with gravity
     const x = y.clone().cross(flip(a.front)).normalize(), z = x.clone().cross(y).normalize();
     g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));   // models have y "down the limb", z to the camera
     g.position.set(a.p.x, H - a.p.y, a.p.z);
@@ -178,86 +478,157 @@ function place(anchors) {
     item.scale.setScalar(+$("size").value);
     item.position.x = +$("move").value;
     item.rotation.z = THREE.MathUtils.degToRad(+$("tilt").value);
-  });
+  }
 }
 
+/* ---------- what is in front: invisible shapes of the face and hands that only write depth ---------- */
+const unseen = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
+const occluder = geometry => { const o = new THREE.Mesh(geometry, unseen); o.renderOrder = -1; o.frustumCulled = false; o.visible = false; main.scene.add(o); return o; };
+let faceMask, handMask;
+function makeMasks() {
+  const edges = FaceLandmarker.FACE_LANDMARKS_TESSELATION, triangles = [];
+  for (let i = 0; i + 2 < edges.length; i += 3) triangles.push(edges[i].start, edges[i + 1].start, edges[i + 2].start);   // three edges per triangle
+  const face = new THREE.BufferGeometry();
+  face.setAttribute("position", new THREE.BufferAttribute(new Float32Array(478 * 3), 3)); face.setIndex(triangles);
+  faceMask = occluder(face);
+  handMask = [0, 1].map(() => {
+    const g = new THREE.Group(), bones = HandLandmarker.HAND_CONNECTIONS;
+    g.userData = { bones: bones.map(() => new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 12), unseen)), joints: Array.from({ length: 21 }, () => new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), unseen)), palm: new THREE.Mesh(new THREE.BufferGeometry(), unseen) };
+    g.userData.palm.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(18), 3));
+    g.userData.palm.geometry.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5]);
+    for (const o of [...g.userData.bones, ...g.userData.joints, g.userData.palm]) { o.renderOrder = -1; o.frustumCulled = false; g.add(o); }
+    g.visible = false; main.scene.add(g); return g;
+  });
+}
+function masks() {
+  const face = seen.face;
+  faceMask.visible = !!face;
+  if (face) {
+    const at = faceMask.geometry.attributes.position, back = 0.02 * flat(px(face[234]).sub(px(face[454])));
+    face.forEach((l, i) => at.setXYZ(i, l.x * W, H - l.y * H, -l.z * W - back));   // set back a little, so pieces on the skin stay whole
+    at.needsUpdate = true;
+  }
+  handMask.forEach((g, n) => {
+    const lm = seen.hands?.landmarks[n];
+    g.visible = !!lm && !!face;
+    if (!g.visible) return;
+    const k = lm.map(l => V(l.x * W, H - l.y * H, 2000));   // a hand over the face is in front of it
+    const r = 0.13 * flat(k[5].clone().sub(k[17]));
+    HandLandmarker.HAND_CONNECTIONS.forEach((bone, i) => {
+      const a = k[bone.start], b = k[bone.end], o = g.userData.bones[i], d = b.clone().sub(a);
+      o.position.copy(a).addScaledVector(d, 0.5); o.scale.set(r, d.length(), r); o.quaternion.setFromUnitVectors(V(0, 1, 0), d.normalize());
+    });
+    g.userData.joints.forEach((o, i) => { o.position.copy(k[i]); o.scale.setScalar(r); });
+    const palm = g.userData.palm.geometry.attributes.position;
+    [0, 1, 5, 9, 13, 17].forEach((j, i) => palm.setXYZ(i, k[j].x, k[j].y, k[j].z));
+    palm.needsUpdate = true;
+  });
+}
+function draw() {
+  masks();
+  main.renderer.clear();
+  main.renderer.render(main.scene, camera3);
+  main.renderer.clearDepth();
+  main.renderer.render(handScene, camera3);
+}
+
+/* match the shine to the room: a dim picture gets dimmer jewellery */
+const probe = Object.assign(document.createElement("canvas"), { width: 32, height: 18 }).getContext("2d", { willReadFrequently: true });
+function light(source) {
+  probe.drawImage(source, 0, 0, 32, 18);
+  const d = probe.getImageData(0, 0, 32, 18).data;
+  let sum = 0; for (let i = 0; i < d.length; i += 4) sum += 0.3 * d[i] + 0.6 * d[i + 1] + 0.1 * d[i + 2];
+  main.renderer.toneMappingExposure = Math.min(1.25, Math.max(0.6, 0.45 + sum / (d.length / 4) / 200));
+}
+
+/* ---------- loop ---------- */
+const video = $("cam");
+let source = video, current = [];   // source is the camera, or a still picture when testing
+let busy = false, keepUntil = 0;
+const say = (t, seconds = 0) => { if (performance.now() < keepUntil && !seconds) return; $("status").textContent = t; keepUntil = seconds ? performance.now() + seconds * 1000 : 0; };
+function hint(on) {
+  if (!on.length) return HAND.includes(kind) ? "Show your hand to the camera" : "Look at the camera";
+  return kind === "set" && !on.some(a => HAND.includes(a.kind)) ? "Raise a hand to add the ring and bracelet" : "";
+}
+let lastTime = -1;
 function frame() {
-  if (video.readyState >= 2 || video.tagName === "IMG") {
-    const now = performance.now();
-    let found = [];
-    if (kind === "ring" || kind === "bracelet") found = hands.detectForVideo(video, now).landmarks.map(handAnchor);
-    else { const r = faces.detectForVideo(video, now).faceLandmarks; if (r.length) found = faceAnchors(r[0]); }
-    if (found.length) {
-      lost = 0;
-      smooth = found.map((a, i) => {
-        const o = smooth.length === found.length && smooth[i];
-        return o ? { p: o.p.lerp(a.p, 0.6), along: o.along.lerp(a.along, 0.5).normalize(), front: o.front.lerp(a.front, 0.4).normalize(), width: o.width + 0.4 * (a.width - o.width) } : a;
-      });
-    } else if (++lost > 6) smooth = [];
-    current = smooth;
-    place(smooth);
-    renderer.render(scene, camera3);
-    if (!busy) say(smooth.length ? "" : kind === "ring" || kind === "bracelet" ? "Show your hand to the camera" : "Look at the camera");
+  if (video.readyState >= 2 && video.currentTime !== lastTime) {
+    lastTime = video.currentTime;
+    try {
+      if (tick % 20 === 0) light(video);
+      current = steady(find(video, performance.now()));
+      place(current);
+      draw();
+      if (!busy) say(hint(current));
+    } catch (e) { console.error(e); say("Tracking problem: " + e.message); }
   }
   requestAnimationFrame(frame);
 }
 
-/* ---------- judge: the current picture, cropped like the training pictures, goes to the model on this computer ---------- */
-let busy = false, keepUntil = 0;
-const say = (t, seconds = 0) => { if (performance.now() < keepUntil && !seconds) return; $("status").textContent = t; keepUntil = seconds ? performance.now() + seconds * 1000 : 0; };
+/* the camera picture with the jewellery on it, cut to a square region if asked */
+function snapshot(x = 0, y = 0, w = W, h = H, outW = W, outH = H, mirror = false) {
+  const c = Object.assign(document.createElement("canvas"), { width: outW, height: outH }), d = c.getContext("2d");
+  if (mirror) { d.translate(outW, 0); d.scale(-1, 1); }
+  d.drawImage(source, x, y, w, h, 0, 0, outW, outH);
+  d.filter = "drop-shadow(0 2px 3px rgba(25, 10, 0, .45))";   // the same soft shadow as on screen
+  d.drawImage($("gl"), x, y, w, h, 0, 0, outW, outH);
+  return c;
+}
+$("photo").onclick = () => {
+  const a = Object.assign(document.createElement("a"), { download: "try-on.png", href: snapshot(0, 0, W, H, W, H, true).toDataURL("image/png") });
+  a.click(); say("Photo saved to your Downloads folder", 4);
+};
+/* the current picture, cropped like the training pictures, goes to the model on this computer */
 $("judge").onclick = async () => {
   if (busy) return;
-  if (!current.length) return say("Put something on first", 3);
+  if (kind === "set") return say("Pick one product first: the judge looks at one piece at a time", 4);
+  const a = current.find(c => c.kind === kind);
+  if (!a) return say("Put something on first", 3);
   busy = true; keepUntil = 0; $("status").textContent = "The judge is looking… (the first time takes longer)";
-  const a = current[0], times = { ring: 7.5, earring: 5.6, necklace: 2.85, bracelet: 3.5 }[kind] ?? 4.8;
-  const side = Math.min(W, H, a.width * times);
+  const side = Math.min(W, H, a.width * ({ ring: 7.5, earring: 5.6, necklace: 2.85, bracelet: 3.5 }[kind] ?? 4.8));
   const x = Math.min(Math.max(a.p.x - side / 2, 0), W - side), y = Math.min(Math.max(a.p.y - side / 2, 0), H - side);
-  const c = document.createElement("canvas"); c.width = c.height = 640;
-  const d = c.getContext("2d");
-  d.drawImage(source, x, y, side, side, 0, 0, 640, 640);
-  d.drawImage($("gl"), x, y, side, side, 0, 0, 640, 640);
   let text;
-  try { text = (await (await fetch("/judge", { method: "POST", body: c.toDataURL("image/png").split(",")[1] })).json()).text; }
+  try { text = (await (await fetch("/judge", { method: "POST", body: snapshot(x, y, side, side, 640, 640).toDataURL("image/png").split(",")[1] })).json()).text; }
   catch (e) { text = "The judge could not be reached: " + e.message; }
-  busy = false; say(text.replace(/\*/g, ""), 20);
+  busy = false; say(text.replace(/[*#]/g, "").trim() + "\nIt learned from flat drawings, so on these 3D pieces this is only a rough guess.", 20);
 };
 
 async function start() {
-  say("Loading hand and face tracking…");
+  say("Loading tracking…");
   const files = await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
   const base = name => ({ baseOptions: { modelAssetPath: "/models/" + name }, runningMode: "VIDEO" });
   hands = await HandLandmarker.createFromOptions(files, { ...base("hand_landmarker.task"), numHands: 2 });
   faces = await FaceLandmarker.createFromOptions(files, { ...base("face_landmarker.task"), numFaces: 1 });
-  if (new URLSearchParams(location.search).has("test")) {   // a still picture instead of the camera, for checking
+  poses = await PoseLandmarker.createFromOptions(files, base("pose_landmarker_lite.task"));
+  parts = await ImageSegmenter.createFromOptions(files, { ...base("selfie_multiclass_256x256.tflite"), outputCategoryMask: true, outputConfidenceMasks: false });
+  makeMasks();
+  const test = new URLSearchParams(location.search).get("test");
+  if (test) {   // a still picture instead of the camera, for checking
+    const [k, d] = test.split(":"); kind = k; if (d) design[k] = +d;
     const img = new Image(); img.src = "/test.jpg"; await img.decode();
-    img.id = "cam"; img.style.cssText = video.style.cssText; video.replaceWith(img);
+    img.id = "cam"; video.replaceWith(img);
     W = img.naturalWidth; H = img.naturalHeight; source = img;
-    const q = new URLSearchParams(location.search).get("test"); if (q) { kind = q; }
   } else {
     say("Allow the camera when the browser asks");
     video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720, facingMode: "user" } });
     await video.play();
     W = video.videoWidth; H = video.videoHeight;
   }
-  renderer.setSize(W, H, false);
+  main.renderer.setSize(W, H, false); screen.value.set(W, H);
   camera3.right = W; camera3.top = H; camera3.updateProjectionMatrix();
-  runWith(source);
-}
-function runWith(source) {
-  if (source === video) return frame();
-  // still picture: same code path, a few frames so that the smoothing settles
+  document.documentElement.style.setProperty("--ar", W / H);
+  picker();
+  if (!test) return frame();
+  light(source);
   let n = 0;
   const still = () => {
-    const now = performance.now(); let found = [];
-    if (kind === "ring" || kind === "bracelet") found = hands.detectForVideo(source, now).landmarks.map(handAnchor);
-    else { const r = faces.detectForVideo(source, now).faceLandmarks; if (r.length) found = faceAnchors(r[0]); }
-    current = found; place(found); renderer.render(scene, camera3);
-    say(found.length ? "found " + found.length : "not found");
-    if (++n < 5) requestAnimationFrame(still);
+    current = find(source, performance.now(), true); place(current); draw();
+    say(current.length ? "found " + current.length : "not found");
+    if (++n < 4) requestAnimationFrame(still);
   };
   still();
 }
-start().catch(e => say("Could not start: " + e.message + (e.name === "NotAllowedError" ? " (allow the camera for this page and reload)" : ""), 999));
+start().catch(e => { console.error(e); say("Could not start: " + e.message + (e.name === "NotAllowedError" ? " (allow the camera for this page and reload)" : ""), 999); });
 </script>
 </body>
 </html>

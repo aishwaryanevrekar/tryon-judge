@@ -93,10 +93,17 @@ worst, at 68.7 % accuracy. The likely cause is that 4,323 of the 4,363 ring and 
 uv run web.py                  # opens a page; allow the camera
 ```
 
-The jewellery follows your hand or face, and the finger or wrist hides the back of rings and bracelets. Choose the product, metal and stone, and
-change size, position or tilt. Tracking and drawing run in the browser with MediaPipe and three.js (loaded from jsDelivr); the camera picture stays
-on your computer. It works without the trained adapter; only the **Ask the judge** button needs it. Earring and necklace positions are estimated
-from face points, so they are the least exact.
+A camera try-on with seven products and several designs each, including jhumkas, chandbalis, a kundan choker, a temple coin necklace, a rani haar,
+a meenakari kada and a matha patti. **Full set** puts everything on at once; the ring and bracelet join when a hand is in view. The 3D pieces are
+original models built from simple shapes in [web/index.html](web/index.html), not copies of any shop's products.
+
+* **Tracking:** MediaPipe hand, face and pose landmarks, smoothed with a One Euro filter. The necklace follows the shoulders.
+* **What is in front:** fingers hide the back of rings and bracelets, the face and a raised hand hide pieces behind them, and hair covers
+  earrings and necklaces.
+* **Private:** tracking and drawing run in the browser (MediaPipe and three.js load from jsDelivr). Your camera picture stays on your computer.
+
+It works without the trained adapter; only **Ask the judge** needs it. The judge learned from flat drawn jewellery, so **its verdicts on these 3D pieces
+are not reliable**: in a test it called a correctly placed 3D ring faulty. Earring and nose pin positions are estimated from face points.
 
 ## Judge a picture
 

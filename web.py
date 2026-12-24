@@ -7,8 +7,9 @@
     uv run web.py            then allow the camera in the page that opens
 
 Tracking and drawing run in the browser (MediaPipe and three.js, loaded from jsDelivr). "Ask the judge" sends one cropped
-frame to this program on the same computer (needs model/lora). Nothing is saved or sent anywhere else.
-The two tracking models are downloaded from Google into model/mediapipe the first time.
+frame to this program on the same computer (needs model/lora). Nothing else is sent, and nothing is saved unless you press
+"Take photo".
+The tracking models are downloaded from Google into model/mediapipe the first time.
 """
 from __future__ import annotations
 
@@ -26,8 +27,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 MODELS = ROOT / "model" / "mediapipe"
-TRACKERS = {name: f"https://storage.googleapis.com/mediapipe-models/{name}/{name}/float16/latest/{name}.task"
-            for name in ("hand_landmarker", "face_landmarker")}
+GOOGLE = "https://storage.googleapis.com/mediapipe-models/"
+TRACKERS = {f"{name}.task": f"{GOOGLE}{name}/{name}/float16/latest/{name}.task" for name in ("hand_landmarker", "face_landmarker")}
+TRACKERS["pose_landmarker_lite.task"] = GOOGLE + "pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task"
+TRACKERS["selfie_multiclass_256x256.tflite"] = GOOGLE + "image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite"
 one_at_a_time = threading.Lock()
 
 
@@ -49,7 +52,7 @@ def handler(adapter: str, test_image: Path | None):
 
         def translate_path(self, path):
             name = path.split("?")[0]
-            if name in {f"/models/{n}.task" for n in TRACKERS}:
+            if name in {f"/models/{n}" for n in TRACKERS}:
                 return str(MODELS / name.rsplit("/", 1)[1])
             if name == "/test.jpg" and test_image:
                 return str(test_image)
@@ -89,9 +92,9 @@ def main() -> None:
     a = ap.parse_args()
     MODELS.mkdir(parents=True, exist_ok=True)
     for name, url in TRACKERS.items():
-        if not (MODELS / f"{name}.task").exists():
+        if not (MODELS / name).exists():
             print("downloading", name, flush=True)
-            urllib.request.urlretrieve(url, MODELS / f"{name}.task")
+            urllib.request.urlretrieve(url, MODELS / name)
     server = ThreadingHTTPServer(("127.0.0.1", a.port), handler(a.adapter, a.test_image))
     url = f"http://127.0.0.1:{a.port}/"
     print("open", url, "(Ctrl+C to stop)", flush=True)
