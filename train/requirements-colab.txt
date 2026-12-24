@@ -1,0 +1,11 @@
+# Colab (T4) training environment. Unsloth pins compatible torch/transformers/trl/peft/bitsandbytes.
+# Qwen3.5 needs transformers v5 (Unsloth docs). If your Unsloth install brings transformers 4.x,
+# use the fallback model unsloth/Qwen3-VL-2B-Instruct (the notebook switches automatically).
+unsloth
+unsloth_zoo
+trl            # SFTTrainer (+ DPOTrainer for the optional hard-negative DPO section)
+datasets       # DPO section only
+numpy
+pillow
+matplotlib
+pandas         # ablation summary table

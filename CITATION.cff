@@ -1,0 +1,43 @@
+cff-version: 1.2.0
+message: "If you use TryOn-Judge (code, synthetic generator or evaluation protocol), please cite it as below."
+title: "TryOn-Judge: a small fine-tuned VLM that flags and localises defective accessory virtual try-on renders"
+type: software
+authors:
+  - family-names: Nevrekar
+    given-names: Aishwarya
+license: MIT
+repository-code: "https://github.com/aishwaryanevrekar/tryon-judge"
+version: 0.2.0
+date-released: "2026-12-21"
+keywords:
+  - virtual try-on
+  - vision-language model
+  - LoRA
+  - evaluation
+  - synthetic data
+  - LLM-as-a-judge
+references:
+  - type: article
+    title: "ArtifactLens (few-label in-context artifact detection with frozen VLMs)"
+    authors:
+      - name: "Burgess, Abdal, Stoddart, Tulyakov, Wang, Yeung-Levy"
+    identifiers:
+      - type: other
+        value: "arXiv:2602.09475"
+    year: 2026
+  - type: article
+    title: "SalArt-VQA (VLM artifact presence / region / bbox / description benchmark)"
+    authors:
+      - name: "Zhang, Sun, Burgess, Yeung-Levy et al."
+    identifiers:
+      - type: other
+        value: "arXiv:2606.12671"
+    year: 2026
+  - type: article
+    title: "JewelTry: Mask-Free Scale Aware Jewelry Virtual Try-On"
+    authors:
+      - name: "Niu, Li, Wang, Xu, Yang, Zhang, Purkait, Li"
+    identifiers:
+      - type: other
+        value: "arXiv:2609.16626"
+    year: 2026

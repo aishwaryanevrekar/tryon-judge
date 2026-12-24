@@ -1,0 +1,17 @@
+[project]
+name = "tryon-judge"
+version = "0.2.0"
+description = "A small VLM fine-tuned to judge accessory virtual try-on renders, with a synthetic defect generator, CNN baseline and eval harness."
+authors = [{ name = "Aishwarya Nevrekar" }]
+license = { text = "MIT" }
+requires-python = ">=3.10"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"
+markers = ["slow: trains a tiny CNN on CPU (~30-60 s)"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["train/*.ipynb"]  # Colab cells use shell magics and compact one-liners

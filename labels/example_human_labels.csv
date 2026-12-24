@@ -1,0 +1,6 @@
+id,image,verdict,floating_offset,wrong_scale,wrong_rotation,missing_occlusion,labeler,notes
+0-000014,images/000014.jpg,fail,0,0,0,1,example,format example only — not real human labels
+0-000018,images/000018.jpg,fail,1,0,0,0,example,format example only — not real human labels
+0-000026,images/000026.jpg,pass,0,0,0,0,example,format example only — not real human labels
+0-000034,images/000034.jpg,fail,1,0,0,1,example,format example only — not real human labels
+0-000066,images/000066.jpg,pass,0,0,0,0,example,format example only — not real human labels

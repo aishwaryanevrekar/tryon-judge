@@ -1,0 +1,55 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+.ipynb_checkpoints/
+.DS_Store
+
+# generated data / training outputs (regenerate with the commands in README)
+data/
+outputs/
+preds/
+runs/*
+!runs/README.md
+!runs/cnn_resnet18/
+runs/cnn_resnet18/*
+!runs/cnn_resnet18/config.json
+reports/*
+!reports/cpu_smoke/
+!reports/round1/
+!reports/round2/
+*.gguf
+*.safetensors
+*.pt
+*.zip
+labels/*.csv
+!labels/example_human_labels.csv
+flagged/
+.gradio/
+.env
+
+# private notes (resume bullets etc.)
+PRIVATE_NOTES.md
+# ICL embedding caches / counterfactual banks live under data/ (already ignored)
+
+# the person's own photos from demo.py
+my_tries/
+model/
+demo_pictures/
+updates_page/img/
+hf_results/
+
+# never commit: weights, archives, photo pools, secrets, local notes
+hf_results/**/lora/
+*.bin
+*.tar
+*.tar.*
+pool*/
+frames*/
+*token*
+.env.*
+HANDOFF.md
+updates_page/
+.gitattributes

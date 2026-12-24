@@ -1,0 +1,72 @@
+# GitHub Actions job for the *AnchorBench* repo: judge a folder of rendered try-on frames with TryOn-Judge
+# and fail the build when too many frames look defective. Copy to anchorbench/.github/workflows/tryon-judge.yml.
+#
+# Inputs it expects (adjust paths to your repo):
+#   * bench/frames/ci_ring/   a small committed set of rendered frames (screen captures of the app with the
+#                             accessory drawn, named s01_00001.png ... per docs/BENCHMARK.md), or frames uploaded
+#                             as an artifact by an earlier job that renders them headlessly.
+#   * a trained judge:        the CNN run (config.json + best.pt) attached to a GitHub release of tryon-judge
+#                             (TRYON_JUDGE_CNN_URL below), or the GGUF judge served by llama.cpp (commented variant).
+#
+# Untested as a whole: it needs a published judge artefact. The scoring script itself is unit-tested in tryon-judge.
+name: tryon-judge-gate
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  judge-frames:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FRAMES: bench/frames/ci_ring
+      MODE: ring
+      TRYON_JUDGE_CNN_URL: https://github.com/aishwaryanevrekar/tryon-judge/releases/download/v0.2.0/cnn_resnet18_imagenet.tar.gz
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: aishwaryanevrekar/tryon-judge
+          path: tryon-judge
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install TryOn-Judge (CPU)
+        run: |
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install numpy pillow matplotlib
+      - name: Fetch the judge
+        run: |
+          mkdir -p judge && curl -fsSL "$TRYON_JUDGE_CNN_URL" | tar -xz -C judge
+      - name: Score frames (CNN judge)
+        working-directory: tryon-judge
+        run: |
+          python -m integrations.anchorbench.score_frames \
+            --frames "$GITHUB_WORKSPACE/$FRAMES" --mode "$MODE" \
+            --backend cnn --cnn-run "$GITHUB_WORKSPACE/judge" \
+            --max-fail-rate 0.10 --max-segment-fail-rate 0.25 \
+            --out "$GITHUB_WORKSPACE/tryon_judge_report.json"
+      # --- alternative: the fine-tuned VLM as GGUF on CPU via llama.cpp (slower; set a longer timeout) ---
+      # - name: Serve the GGUF judge
+      #   run: |
+      #     # install llama.cpp (e.g. a release binary) and download tryon-judge-Q4_K_M.gguf + mmproj-F16.gguf
+      #     llama-server -m tryon-judge-Q4_K_M.gguf --mmproj mmproj-F16.gguf --port 8080 -c 4096 &
+      #     sleep 20
+      # - name: Score frames (VLM judge)
+      #   working-directory: tryon-judge
+      #   run: |
+      #     python -m integrations.anchorbench.score_frames --frames "$GITHUB_WORKSPACE/$FRAMES" --mode "$MODE" \
+      #       --backend openai --base-url http://localhost:8080/v1 --max-fail-rate 0.10 \
+      #       --out "$GITHUB_WORKSPACE/tryon_judge_report.json"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tryon-judge-report
+          path: |
+            tryon_judge_report.json
+            tryon_judge_report.preds.jsonl

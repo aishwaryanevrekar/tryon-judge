@@ -1,0 +1,10 @@
+# Core (CPU): synthetic generator, CNN baseline, eval harness, Gradio app
+numpy>=1.26
+pillow>=10.0
+matplotlib>=3.8
+torch>=2.2
+torchvision>=0.17
+gradio>=4.40
+# optional
+# mediapipe        # automatic hand/face keypoints for --photos mode
+# transformers peft bitsandbytes accelerate   # --backend transformers (GPU)

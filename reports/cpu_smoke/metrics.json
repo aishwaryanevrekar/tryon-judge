@@ -1,0 +1,633 @@
+{
+  "results": {
+    "CNN ResNet18 (random init, CPU)": {
+      "n": 280,
+      "verdict_accuracy": 0.6357142857142857,
+      "verdict_kappa": 0.0,
+      "fail_detection": {
+        "precision": 0.6357142857142857,
+        "recall": 1.0,
+        "f1": 0.7772925764192139,
+        "support": 178,
+        "tp": 178,
+        "fp": 102,
+        "fn": 0
+      },
+      "exact_match": 0.02142857142857143,
+      "macro_f1": 0.3341693517222594,
+      "per_defect": {
+        "floating_offset": {
+          "precision": 0.26071428571428573,
+          "recall": 1.0,
+          "f1": 0.4135977337110482,
+          "support": 73,
+          "tp": 73,
+          "fp": 207,
+          "fn": 0
+        },
+        "wrong_scale": {
+          "precision": 0.20357142857142857,
+          "recall": 1.0,
+          "f1": 0.33827893175074186,
+          "support": 57,
+          "tp": 57,
+          "fp": 223,
+          "fn": 0
+        },
+        "wrong_rotation": {
+          "precision": 0.19791666666666666,
+          "recall": 0.6909090909090909,
+          "f1": 0.3076923076923077,
+          "support": 55,
+          "tp": 38,
+          "fp": 154,
+          "fn": 17
+        },
+        "missing_occlusion": {
+          "precision": 0.19827586206896552,
+          "recall": 0.46,
+          "f1": 0.2771084337349398,
+          "support": 50,
+          "tp": 23,
+          "fp": 93,
+          "fn": 27
+        }
+      },
+      "per_defect_kappa": {
+        "floating_offset": 0.0,
+        "wrong_scale": 0.0,
+        "wrong_rotation": 0.0033305578684430038,
+        "missing_occlusion": 0.03669724770642196
+      },
+      "json_valid_rate": 1.0,
+      "json_strict_rate": 1.0,
+      "latency_mean_s": 0.010503785714285716,
+      "latency_p50_s": 0.01044,
+      "latency_p95_s": 0.011141000000000002
+    },
+    "Trivial: always pass": {
+      "n": 280,
+      "verdict_accuracy": 0.36428571428571427,
+      "verdict_kappa": 0.0,
+      "fail_detection": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 178,
+        "tp": 0,
+        "fp": 0,
+        "fn": 178
+      },
+      "exact_match": 0.36428571428571427,
+      "macro_f1": 0.0,
+      "per_defect": {
+        "floating_offset": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 73,
+          "tp": 0,
+          "fp": 0,
+          "fn": 73
+        },
+        "wrong_scale": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 57,
+          "tp": 0,
+          "fp": 0,
+          "fn": 57
+        },
+        "wrong_rotation": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 55,
+          "tp": 0,
+          "fp": 0,
+          "fn": 55
+        },
+        "missing_occlusion": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 50,
+          "tp": 0,
+          "fp": 0,
+          "fn": 50
+        }
+      },
+      "per_defect_kappa": {
+        "floating_offset": 0.0,
+        "wrong_scale": 0.0,
+        "wrong_rotation": 0.0,
+        "missing_occlusion": 0.0
+      },
+      "json_valid_rate": 1.0,
+      "json_strict_rate": 1.0,
+      "latency_mean_s": NaN,
+      "latency_p50_s": NaN,
+      "latency_p95_s": NaN
+    },
+    "Trivial: always fail (all defects)": {
+      "n": 280,
+      "verdict_accuracy": 0.6357142857142857,
+      "verdict_kappa": 0.0,
+      "fail_detection": {
+        "precision": 0.6357142857142857,
+        "recall": 1.0,
+        "f1": 0.7772925764192139,
+        "support": 178,
+        "tp": 178,
+        "fp": 102,
+        "fn": 0
+      },
+      "exact_match": 0.0,
+      "macro_f1": 0.34581629436182926,
+      "per_defect": {
+        "floating_offset": {
+          "precision": 0.26071428571428573,
+          "recall": 1.0,
+          "f1": 0.4135977337110482,
+          "support": 73,
+          "tp": 73,
+          "fp": 207,
+          "fn": 0
+        },
+        "wrong_scale": {
+          "precision": 0.20357142857142857,
+          "recall": 1.0,
+          "f1": 0.33827893175074186,
+          "support": 57,
+          "tp": 57,
+          "fp": 223,
+          "fn": 0
+        },
+        "wrong_rotation": {
+          "precision": 0.19642857142857142,
+          "recall": 1.0,
+          "f1": 0.3283582089552239,
+          "support": 55,
+          "tp": 55,
+          "fp": 225,
+          "fn": 0
+        },
+        "missing_occlusion": {
+          "precision": 0.17857142857142858,
+          "recall": 1.0,
+          "f1": 0.30303030303030304,
+          "support": 50,
+          "tp": 50,
+          "fp": 230,
+          "fn": 0
+        }
+      },
+      "per_defect_kappa": {
+        "floating_offset": 0.0,
+        "wrong_scale": 0.0,
+        "wrong_rotation": 0.0,
+        "missing_occlusion": 0.0
+      },
+      "json_valid_rate": 1.0,
+      "json_strict_rate": 1.0,
+      "latency_mean_s": NaN,
+      "latency_p50_s": NaN,
+      "latency_p95_s": NaN
+    }
+  },
+  "by_accessory": {
+    "CNN ResNet18 (random init, CPU)": {
+      "earring": {
+        "n": 101,
+        "verdict_accuracy": 0.6138613861386139,
+        "verdict_kappa": 0.0,
+        "fail_detection": {
+          "precision": 0.6138613861386139,
+          "recall": 1.0,
+          "f1": 0.7607361963190183,
+          "support": 62,
+          "tp": 62,
+          "fp": 39,
+          "fn": 0
+        },
+        "exact_match": 0.019801980198019802,
+        "macro_f1": 0.25421101400709556,
+        "per_defect": {
+          "floating_offset": {
+            "precision": 0.24752475247524752,
+            "recall": 1.0,
+            "f1": 0.3968253968253968,
+            "support": 25,
+            "tp": 25,
+            "fp": 76,
+            "fn": 0
+          },
+          "wrong_scale": {
+            "precision": 0.21782178217821782,
+            "recall": 1.0,
+            "f1": 0.35772357723577236,
+            "support": 22,
+            "tp": 22,
+            "fp": 79,
+            "fn": 0
+          },
+          "wrong_rotation": {
+            "precision": 0.1951219512195122,
+            "recall": 0.4,
+            "f1": 0.26229508196721313,
+            "support": 20,
+            "tp": 8,
+            "fp": 33,
+            "fn": 12
+          },
+          "missing_occlusion": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 9,
+            "tp": 0,
+            "fp": 4,
+            "fn": 9
+          }
+        },
+        "per_defect_kappa": {
+          "floating_offset": 0.0,
+          "wrong_scale": 0.0,
+          "wrong_rotation": -0.005308560053085466,
+          "missing_occlusion": -0.05801772763900118
+        },
+        "json_valid_rate": 1.0,
+        "json_strict_rate": 1.0,
+        "latency_mean_s": 0.010478118811881185,
+        "latency_p50_s": 0.01045,
+        "latency_p95_s": 0.0111
+      },
+      "ring": {
+        "n": 179,
+        "verdict_accuracy": 0.6480446927374302,
+        "verdict_kappa": 0.0,
+        "fail_detection": {
+          "precision": 0.6480446927374302,
+          "recall": 1.0,
+          "f1": 0.7864406779661017,
+          "support": 116,
+          "tp": 116,
+          "fp": 63,
+          "fn": 0
+        },
+        "exact_match": 0.0223463687150838,
+        "macro_f1": 0.34331113316440853,
+        "per_defect": {
+          "floating_offset": {
+            "precision": 0.2681564245810056,
+            "recall": 1.0,
+            "f1": 0.42290748898678415,
+            "support": 48,
+            "tp": 48,
+            "fp": 131,
+            "fn": 0
+          },
+          "wrong_scale": {
+            "precision": 0.19553072625698323,
+            "recall": 1.0,
+            "f1": 0.32710280373831774,
+            "support": 35,
+            "tp": 35,
+            "fp": 144,
+            "fn": 0
+          },
+          "wrong_rotation": {
+            "precision": 0.1986754966887417,
+            "recall": 0.8571428571428571,
+            "f1": 0.3225806451612903,
+            "support": 35,
+            "tp": 30,
+            "fp": 121,
+            "fn": 5
+          },
+          "missing_occlusion": {
+            "precision": 0.20535714285714285,
+            "recall": 0.5609756097560976,
+            "f1": 0.30065359477124187,
+            "support": 41,
+            "tp": 23,
+            "fp": 89,
+            "fn": 18
+          }
+        },
+        "per_defect_kappa": {
+          "floating_offset": 0.0,
+          "wrong_scale": 0.0,
+          "wrong_rotation": 0.007481077275127632,
+          "missing_occlusion": -0.05218919958248634
+        },
+        "json_valid_rate": 1.0,
+        "json_strict_rate": 1.0,
+        "latency_mean_s": 0.01051826815642458,
+        "latency_p50_s": 0.01044,
+        "latency_p95_s": 0.011164
+      }
+    },
+    "Trivial: always pass": {
+      "earring": {
+        "n": 101,
+        "verdict_accuracy": 0.38613861386138615,
+        "verdict_kappa": 0.0,
+        "fail_detection": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 62,
+          "tp": 0,
+          "fp": 0,
+          "fn": 62
+        },
+        "exact_match": 0.38613861386138615,
+        "macro_f1": 0.0,
+        "per_defect": {
+          "floating_offset": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 25,
+            "tp": 0,
+            "fp": 0,
+            "fn": 25
+          },
+          "wrong_scale": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 22,
+            "tp": 0,
+            "fp": 0,
+            "fn": 22
+          },
+          "wrong_rotation": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 20,
+            "tp": 0,
+            "fp": 0,
+            "fn": 20
+          },
+          "missing_occlusion": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 9,
+            "tp": 0,
+            "fp": 0,
+            "fn": 9
+          }
+        },
+        "per_defect_kappa": {
+          "floating_offset": 0.0,
+          "wrong_scale": 0.0,
+          "wrong_rotation": 0.0,
+          "missing_occlusion": 0.0
+        },
+        "json_valid_rate": 1.0,
+        "json_strict_rate": 1.0,
+        "latency_mean_s": NaN,
+        "latency_p50_s": NaN,
+        "latency_p95_s": NaN
+      },
+      "ring": {
+        "n": 179,
+        "verdict_accuracy": 0.35195530726256985,
+        "verdict_kappa": 0.0,
+        "fail_detection": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 116,
+          "tp": 0,
+          "fp": 0,
+          "fn": 116
+        },
+        "exact_match": 0.35195530726256985,
+        "macro_f1": 0.0,
+        "per_defect": {
+          "floating_offset": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 48,
+            "tp": 0,
+            "fp": 0,
+            "fn": 48
+          },
+          "wrong_scale": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 35,
+            "tp": 0,
+            "fp": 0,
+            "fn": 35
+          },
+          "wrong_rotation": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 35,
+            "tp": 0,
+            "fp": 0,
+            "fn": 35
+          },
+          "missing_occlusion": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 41,
+            "tp": 0,
+            "fp": 0,
+            "fn": 41
+          }
+        },
+        "per_defect_kappa": {
+          "floating_offset": 0.0,
+          "wrong_scale": 0.0,
+          "wrong_rotation": 0.0,
+          "missing_occlusion": 0.0
+        },
+        "json_valid_rate": 1.0,
+        "json_strict_rate": 1.0,
+        "latency_mean_s": NaN,
+        "latency_p50_s": NaN,
+        "latency_p95_s": NaN
+      }
+    },
+    "Trivial: always fail (all defects)": {
+      "earring": {
+        "n": 101,
+        "verdict_accuracy": 0.6138613861386139,
+        "verdict_kappa": 0.0,
+        "fail_detection": {
+          "precision": 0.6138613861386139,
+          "recall": 1.0,
+          "f1": 0.7607361963190183,
+          "support": 62,
+          "tp": 62,
+          "fp": 39,
+          "fn": 0
+        },
+        "exact_match": 0.0,
+        "macro_f1": 0.3121909625235567,
+        "per_defect": {
+          "floating_offset": {
+            "precision": 0.24752475247524752,
+            "recall": 1.0,
+            "f1": 0.3968253968253968,
+            "support": 25,
+            "tp": 25,
+            "fp": 76,
+            "fn": 0
+          },
+          "wrong_scale": {
+            "precision": 0.21782178217821782,
+            "recall": 1.0,
+            "f1": 0.35772357723577236,
+            "support": 22,
+            "tp": 22,
+            "fp": 79,
+            "fn": 0
+          },
+          "wrong_rotation": {
+            "precision": 0.19801980198019803,
+            "recall": 1.0,
+            "f1": 0.3305785123966942,
+            "support": 20,
+            "tp": 20,
+            "fp": 81,
+            "fn": 0
+          },
+          "missing_occlusion": {
+            "precision": 0.0891089108910891,
+            "recall": 1.0,
+            "f1": 0.1636363636363636,
+            "support": 9,
+            "tp": 9,
+            "fp": 92,
+            "fn": 0
+          }
+        },
+        "per_defect_kappa": {
+          "floating_offset": 0.0,
+          "wrong_scale": 0.0,
+          "wrong_rotation": 0.0,
+          "missing_occlusion": 0.0
+        },
+        "json_valid_rate": 1.0,
+        "json_strict_rate": 1.0,
+        "latency_mean_s": NaN,
+        "latency_p50_s": NaN,
+        "latency_p95_s": NaN
+      },
+      "ring": {
+        "n": 179,
+        "verdict_accuracy": 0.6480446927374302,
+        "verdict_kappa": 0.0,
+        "fail_detection": {
+          "precision": 0.6480446927374302,
+          "recall": 1.0,
+          "f1": 0.7864406779661017,
+          "support": 116,
+          "tp": 116,
+          "fp": 63,
+          "fn": 0
+        },
+        "exact_match": 0.0,
+        "macro_f1": 0.3624600922976731,
+        "per_defect": {
+          "floating_offset": {
+            "precision": 0.2681564245810056,
+            "recall": 1.0,
+            "f1": 0.42290748898678415,
+            "support": 48,
+            "tp": 48,
+            "fp": 131,
+            "fn": 0
+          },
+          "wrong_scale": {
+            "precision": 0.19553072625698323,
+            "recall": 1.0,
+            "f1": 0.32710280373831774,
+            "support": 35,
+            "tp": 35,
+            "fp": 144,
+            "fn": 0
+          },
+          "wrong_rotation": {
+            "precision": 0.19553072625698323,
+            "recall": 1.0,
+            "f1": 0.32710280373831774,
+            "support": 35,
+            "tp": 35,
+            "fp": 144,
+            "fn": 0
+          },
+          "missing_occlusion": {
+            "precision": 0.22905027932960895,
+            "recall": 1.0,
+            "f1": 0.37272727272727274,
+            "support": 41,
+            "tp": 41,
+            "fp": 138,
+            "fn": 0
+          }
+        },
+        "per_defect_kappa": {
+          "floating_offset": 0.0,
+          "wrong_scale": 0.0,
+          "wrong_rotation": 0.0,
+          "missing_occlusion": 0.0
+        },
+        "json_valid_rate": 1.0,
+        "json_strict_rate": 1.0,
+        "latency_mean_s": NaN,
+        "latency_p50_s": NaN,
+        "latency_p95_s": NaN
+      }
+    }
+  },
+  "severity_recall": {
+    "CNN ResNet18 (random init, CPU)": {
+      "minor": {
+        "n": 76,
+        "recall": 1.0
+      },
+      "major": {
+        "n": 102,
+        "recall": 1.0
+      }
+    },
+    "Trivial: always pass": {
+      "minor": {
+        "n": 76,
+        "recall": 0.0
+      },
+      "major": {
+        "n": 102,
+        "recall": 0.0
+      }
+    },
+    "Trivial: always fail (all defects)": {
+      "minor": {
+        "n": 76,
+        "recall": 1.0
+      },
+      "major": {
+        "n": 102,
+        "recall": 1.0
+      }
+    }
+  },
+  "human": {},
+  "prices": {
+    "CNN ResNet18 (random init, CPU)": "0.05"
+  }
+}

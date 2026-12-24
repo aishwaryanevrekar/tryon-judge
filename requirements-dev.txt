@@ -1,0 +1,5 @@
+-r requirements.txt
+pytest>=8
+scikit-learn  # only used to cross-check Cohen's kappa in tests
+pyyaml        # tests parse CITATION.cff / pre-commit / workflow YAML
+pre-commit    # optional: ruff + nbstripout hooks
