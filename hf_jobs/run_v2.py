@@ -29,6 +29,7 @@ U, T0 = "aishwaryanevrekar", time.time()
 LIMIT_MIN = float(os.environ.get("LIMIT_MIN", "110"))
 RUN = os.environ.get("RUN_ID", time.strftime("v2-%Y%m%d-%H%M%S", time.gmtime()))
 SMOKE = os.environ.get("SMOKE") == "1"
+FRAMES = os.environ.get("FRAMES", "smoke" if SMOKE else "full")  # which frames_<NAME>.tar of prepare_data.py to train on
 BS = int(os.environ.get("BS", "8"))
 CPUS = min(os.cpu_count() or 4, int(float(os.environ.get("CPU_CORES") or 16)))  # cpu_count is the host's, not ours
 PY, W, S = sys.executable, Path("/tmp/tj"), Path("/tmp/stage")
@@ -81,9 +82,9 @@ def link(name: str, parts: dict) -> None:
 
 tok = os.environ["HF_TOKEN"]
 DATA = W / "data"
-snapshot_download(f"{U}/tryon-judge-data", repo_type="dataset", local_dir="/tmp/dl", token=tok, allow_patterns=["code/**", f"frames_{'smoke' if SMOKE else 'full'}.tar"])
+snapshot_download(f"{U}/tryon-judge-data", repo_type="dataset", local_dir="/tmp/dl", token=tok, allow_patterns=["code/**", f"frames_{FRAMES}.tar"])
 shutil.copytree("/tmp/dl/code", W, dirs_exist_ok=True)
-shutil.unpack_archive(f"/tmp/dl/frames_{'smoke' if SMOKE else 'full'}.tar", DATA, filter="data")
+shutil.unpack_archive(f"/tmp/dl/frames_{FRAMES}.tar", DATA, filter="data")
 uv = shutil.which("uv")
 sh("install", [uv, "pip", "install", "-q", "--python", PY, "-r", "train/requirements-colab.txt", "torchvision", "scipy"])
 subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv"])

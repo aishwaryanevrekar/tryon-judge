@@ -2,6 +2,7 @@
 
     python -m synth.real --pool data/pool --out data/real --train 17500 --val 1050 --test-seen 1750 --test-unseen 600
 
+Ring and bracelet photos of train and val are turned by a random angle before the jewellery is drawn.
 Every split draws only from its own photos (see ``synth.pools``), so no person or photo is shared between splits, and
 ``test_unseen`` uses photo sources that training never sees for that product (rings and bracelets only). Products are balanced within a split.
 Rose gold and purple stones appear only in the test sets, as unseen designs. Labels follow the same rule as ``synth.generate`` (thresholds on the known perturbation, with a gap between the clean
@@ -31,6 +32,8 @@ from synth.generate import GenConfig, _pick, make_record
 KINDS = ("ring", "earring", "necklace", "bracelet", "nose_pin", "bindi", "maang_tikka")
 LOOPS = ("ring", "bracelet", "necklace")
 SPLITS = ("train", "val", "test_seen", "test_unseen")
+TURN_KINDS = ("ring", "bracelet")  # earrings, necklaces and face products stay upright, because gravity matters there
+TURN_SPLITS = ("train", "val")
 SEEDS = {"train": 101, "val": 102, "test_seen": 103, "test_unseen": 104}
 VIEW = {"ring": (6, 9), "earring": (4.6, 6.6), "necklace": (2.5, 3.2), "bracelet": (3.1, 4.0),
         "nose_pin": (4.2, 5.6), "bindi": (4.0, 5.5), "maang_tikka": (4.2, 5.6)}  # crop side, anchor widths
@@ -38,17 +41,48 @@ OFFSET_DEF = {"ring": (0.45, 1.6), "earring": (0.45, 1.6), "necklace": (0.4, 0.8
               "nose_pin": (0.45, 1.6), "bindi": (0.45, 1.4), "maang_tikka": (0.45, 1.4)}
 
 
-def crop(rng, im: Image.Image, r: dict, out: int, flip: bool):
+def crop(rng, im: Image.Image, r: dict, out: int, flip: bool, turn: float = 0.0):
+    """Square crop around the anchor, ``out`` pixels wide. ``turn`` turns the photo (degrees, anticlockwise on screen), with
+    the anchor and axis. A turned crop is taken from inside the photo, so it may be tighter; if it would have to be much
+    tighter the photo stays upright. Returns image, anchor, axis, anchor width and the turn used."""
     ref, (ax, ay), axis = r["width"], r["anchor"], np.array(r["axis"], float)
     w, h = im.size
     if flip:
         im, ax, axis = im.transpose(Image.FLIP_LEFT_RIGHT), w - ax, axis * [-1, 1]
     side = min(w, h, ref * rng.uniform(*VIEW[r["kind"]]))
-    x0 = float(np.clip(ax - side / 2 + rng.uniform(-0.12, 0.12) * side, 0, w - side))
-    y0 = float(np.clip(ay - side / 2 + rng.uniform(-0.12, 0.12) * side, 0, h - side))
+    jx, jy = rng.uniform(-0.12, 0.12), rng.uniform(-0.12, 0.12)
+    if turn:
+        turned = _turned(im, (ax, ay), axis, ref, side, (jx, jy), out, turn)
+        if turned:
+            return (*turned, turn)
+    x0 = float(np.clip(ax - side / 2 + jx * side, 0, w - side))
+    y0 = float(np.clip(ay - side / 2 + jy * side, 0, h - side))
     s = out / side
     im = im.convert("RGB").resize((out, out), Image.BICUBIC, box=(x0, y0, x0 + side, y0 + side))
-    return im, np.array([(ax - x0) * s, (ay - y0) * s]), axis / np.linalg.norm(axis), ref * s
+    return im, np.array([(ax - x0) * s, (ay - y0) * s]), axis / np.linalg.norm(axis), ref * s, 0.0
+
+
+def _turned(im: Image.Image, anchor, axis, ref: float, side: float, jitter, out: int, turn: float):
+    """Cut the square that covers the turned crop, resize it (anti-aliased), turn it, and keep the middle."""
+    w, h = im.size
+    t = math.radians(turn)
+    R = np.array([[math.cos(t), math.sin(t)], [-math.sin(t), math.cos(t)]])  # on screen, where y points down
+    k = abs(math.cos(t)) + abs(math.sin(t)) + 3 / out  # side of the covering square, in crop sides
+    a = np.array(anchor, float)
+    edge = min(a[0], w - a[0], a[1], h - a[1])
+    small = min(side, w / k, h / k, edge / (k / 2 - 0.12))  # keeps the anchor near the middle
+    if small < 0.65 * side:
+        return None
+    s = out / small
+    big = math.ceil(small * k * s)
+    big += (big - out) % 2
+    half = big / s / 2
+    c = np.clip(a + R.T @ np.array(jitter) * small, half, [w - half, h - half])
+    im = im.convert("RGB").resize((big, big), Image.BICUBIC, box=(max(0.0, c[0] - half), max(0.0, c[1] - half), min(w, c[0] + half), min(h, c[1] + half)))
+    m = (big - out) // 2
+    im = im.rotate(turn, Image.BICUBIC).crop((m, m, m + out, m + out))
+    axis = R @ axis
+    return im, out / 2 + R @ (a - c) * s, axis / np.linalg.norm(axis), float(ref * s)  # Pillow filters reject numpy numbers
 
 
 NEW_METAL, NEW_GEM = "rose_gold", (160, 60, 200)  # designs kept for the test sets
@@ -202,8 +236,10 @@ def frame(split: str, i: int, photos: list[dict], root: Path, cfg: GenConfig, cl
     n = i // len(kinds)  # walk through a shuffled list, so every photo is used before any repeats
     r = pool[int(np.random.default_rng([SEEDS[split], n // len(pool), len(pool)]).permutation(len(pool))[n % len(pool)])]
     W = cfg.size * cfg.supersample
+    # training hands are nearly all upright; its own random stream, so that no other choice (or test frame) changes
+    turn = float(np.random.default_rng([SEEDS[split], i, 1]).uniform(-180, 180)) if split in TURN_SPLITS and kind in TURN_KINDS else 0.0
     with Image.open(root / "img" / r["file"]) as im:
-        photo, anchor, axis, ref = crop(rng, im, r, W, flip=split == "train" and rng.random() < 0.5)
+        photo, anchor, axis, ref, turn = crop(rng, im, r, W, split == "train" and rng.random() < 0.5, turn)
     st = style_of(rng, kind, split.startswith("test"))
     # a quarter of the training frames sit close to the pass / fail line; validation and test keep one fixed difficulty
     near = split == "train" and rng.random() < 0.25
@@ -244,6 +280,8 @@ def frame(split: str, i: int, photos: list[dict], root: Path, cfg: GenConfig, cl
               "new_design": st["metal"] == NEW_METAL or st["gem"] == NEW_GEM, "scene": {"photo": r["file"], "source": r["source"], "person": r["person"]}, "photometric": ph,
               "jpeg_quality": int(rng.integers(cfg.jpeg_quality[0], cfg.jpeg_quality[1] + 1)),
               "accessory_bbox": normalise_bbox(render.mask_bbox(extent), W, W)}
+    if turn:
+        params["turn_deg"] = round(turn, 2)
     return img, params
 
 
