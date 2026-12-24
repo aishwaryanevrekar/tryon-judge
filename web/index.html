@@ -371,16 +371,18 @@ function outline(a, id) {
   return { ...a, p: a.p.clone().addScaledVector(across, o.shift * a.width), width: a.width * o.size };
 }
 
-function handAnchor(lm, kind) {
+function handAnchor(lm, kind, side) {
   const k = lm.map(px), dist = (a, b) => flat(k[a].clone().sub(k[b]));
   const palmW = k[5].distanceTo(k[17]), palmL = k[9].distanceTo(k[0]);
   const normal = k[5].clone().sub(k[0]).cross(k[17].clone().sub(k[0])).normalize();
-  if (normal.z < 0) normal.negate();                      // the stone sits on the side you can see
   if (kind === "ring") {
+    // the stone is on the back of the hand: with the palm to the camera only the band shows, higher up, above the palm's crease
+    const back = side === "Right" ? normal.clone() : normal.clone().negate(), palm = Math.max(0, -back.z);
     const seg = k[14].clone().sub(k[13]);
     const gap = Math.min(dist(9, 13), dist(13, 17) * 1.05);
-    return { p: mix(k[13], k[14], 0.5), along: seg.normalize(), front: normal, width: Math.max(0.85 * gap, 0.17 * palmW) };
+    return { p: mix(k[13], k[14], 0.5 + 0.2 * palm), along: seg.normalize(), front: back, width: Math.max(0.85 * gap, 0.17 * palmW) };
   }
+  if (normal.z < 0) normal.negate();
   const knuckles = k[5].clone().add(k[9]).add(k[13]).add(k[17]).multiplyScalar(0.25);
   const fore = k[0].clone().sub(knuckles).normalize();
   return { p: k[0].clone().addScaledVector(fore, 0.22 * palmL), along: fore, front: normal, width: 0.72 * palmW };
@@ -417,7 +419,7 @@ function faceAnchors(lm, kind) {
     const [wing, outer] = L(64).distanceTo(L(4)) > L(294).distanceTo(L(4)) ? [64, 48] : [294, 278];
     return [at(mix(L(wing), L(outer), 0.5).addScaledVector(front, 0.1 * half), half)];
   }
-  if (kind === "necklace") return [at(L(152).addScaledVector(down, 0.36 * faceW).addScaledVector(front, -0.3 * faceW), 0.8 * faceW)];
+  if (kind === "necklace") return [at(L(152).addScaledVector(down, 0.39 * faceW).addScaledVector(front, -0.3 * faceW), 0.75 * faceW)];
   const width = 0.085 * faceW, out = [];                  // earrings: the face mesh has no lobe point, so this is an estimate
   for (const [jaw, other] of [[177, 401], [401, 177]]) {
     if (flat(L(jaw).sub(L(1))) < 0.42 * faceW) continue;  // turned away
@@ -428,7 +430,7 @@ function faceAnchors(lm, kind) {
 }
 
 /* A necklace rests on the body, so it follows the shoulders and stays put when the head turns. */
-function neckAnchor(lm) {
+function neckAnchor(lm, face) {
   if (!lm || Math.min(lm[11].visibility, lm[12].visibility) < 0.5) return null;
   const k = lm.map(px), mouth = mix(k[9], k[10], 0.5), middle = mix(k[11], k[12], 0.5), across = k[11].clone().sub(k[12]);
   across.z *= 0.3;                                        // depth from one camera is rough
@@ -436,7 +438,14 @@ function neckAnchor(lm) {
   if (down.y < 0) down.negate();
   const front = across.clone().normalize().cross(down).normalize();
   if (front.z < 0) front.negate();
-  return { p: mix(middle, mouth, 0.2), along: down, front, width: 0.36 * flat(across) };
+  const a = { p: mix(middle, mouth, 0.2), along: down, front, width: 0.36 * flat(across) };
+  if (face) {   // the chin keeps it in range: the ends stay below the jaw, the pendant near the collarbones
+    const chin = px(face[152]), faceW = px(face[234]).distanceTo(px(face[454]));
+    a.width = Math.min(0.82 * faceW, Math.max(0.68 * faceW, a.width));
+    const drop = a.p.clone().sub(chin).dot(down), least = 0.42 * a.width + 0.07 * faceW;
+    a.p.addScaledVector(down, Math.min(0.55 * faceW, Math.max(least, drop)) - drop);
+  }
+  return a;
 }
 
 /* ---------- tracking ---------- */
@@ -461,7 +470,7 @@ function find(source, now, all = false) {
   if (wanted.length) {
     if (due(2, 0) || !seen.hands) seen.hands = hands.detectForVideo(source, now);
     const r = seen.hands;
-    r.landmarks.forEach((lm, i) => { for (const k of HAND) if (wanted.includes(k)) { const side = r.handedness[i]?.[0]?.categoryName ?? i; add(k, outline(handAnchor(lm, k), k + side), side); } });
+    r.landmarks.forEach((lm, i) => { for (const k of HAND) if (wanted.includes(k)) { const side = r.handedness[i]?.[0]?.categoryName ?? i; add(k, outline(handAnchor(lm, k, side), k + side), side); } });
   }
   seen.face = undefined;
   if (wanted.some(k => FACE.includes(k))) {
@@ -469,7 +478,7 @@ function find(source, now, all = false) {
     if (wanted.includes("necklace") && (due(3, 1) || !seen.pose)) seen.pose = poses.detectForVideo(source, now).landmarks[0];
     for (const k of FACE) {
       if (!wanted.includes(k)) continue;
-      const neck = k === "necklace" && neckAnchor(seen.pose);
+      const neck = k === "necklace" && neckAnchor(seen.pose, seen.face);
       if (neck) add(k, neck, 0);                           // the face is the fallback when no shoulders are in view
       else if (seen.face) faceAnchors(seen.face, k).forEach((a, i) => add(k, a, i));
     }
