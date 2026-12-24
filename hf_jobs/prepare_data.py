@@ -20,9 +20,12 @@ R, W = "aishwaryanevrekar/tryon-judge-data", Path("/tmp/tj")
 NAME = os.environ.get("NAME", "full")
 N = (280, 42, 42, 42, 400) if NAME.startswith("smoke") else (17500, 1050, 1750, 600, 6000)
 t0 = time.time()
-snapshot_download(R, repo_type="dataset", local_dir=str(W), allow_patterns=["code/**", "pool.tar"])
+snapshot_download(R, repo_type="dataset", local_dir=str(W), allow_patterns=["code/**", "pool.tar", "exclude.txt"])
 C = W / "code"
 shutil.unpack_archive(W / "pool.tar", W / "pool", filter="data")
+if (W / "exclude.txt").exists():   # photos taken out of the pool after it was packed, one file name a line
+    shutil.copy(W / "exclude.txt", W / "pool" / "exclude.txt")
+    print("left out", len((W / "exclude.txt").read_text().split()), "photo crops", flush=True)
 cpu = os.cpu_count() or 4
 print("cpus", cpu, flush=True)
 env = {**os.environ, "PYTHONPATH": str(C)}

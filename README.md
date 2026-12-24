@@ -1,20 +1,82 @@
-# TryOn-Judge
+<div align="center">
 
-**Does the jewellery in this try-on picture sit right?** TryOn-Judge is a small vision-language model that answers pass or fail, says what is
-wrong and draws a box around it. It covers rings, earrings, necklaces, bracelets, nose pins, bindis and maang tikkas.
+# 💎 TryOn-Judge
+
+### Try jewellery on live in your browser, and let a small model judge the result
 
 [![tests](https://github.com/aishwaryanevrekar/tryon-judge/actions/workflows/tests.yml/badge.svg)](https://github.com/aishwaryanevrekar/tryon-judge/actions/workflows/tests.yml)
 [![code: MIT](https://img.shields.io/badge/code-MIT-blue)](LICENSE)
 ![python](https://img.shields.io/badge/python-3.10%2B-blue)
+![three.js](https://img.shields.io/badge/3D-three.js-black)
+![MediaPipe](https://img.shields.io/badge/tracking-MediaPipe-0097a7)
+[![stars](https://img.shields.io/github/stars/aishwaryanevrekar/tryon-judge?style=social)](https://github.com/aishwaryanevrekar/tryon-judge/stargazers)
 
-| Real photos the model never saw | TryOn-Judge | Best CNN |
-|---|---|---|
-| New people, same photo sources (1,750 pictures) | 97.9 % | 97.9 % |
-| New photo source, rings and bracelets (600 pictures) | **75.2 %** | 71.3 % |
+![Jhumka, kundan choker, meenakari kada, halo ring and matha patti turning in 3D](docs/images/hero.gif)
 
-The jewellery and its faults are drawn onto the photos by this project's code. Nothing here has been measured on the output of a real try-on app.
+[**Quick start**](#-quick-start) · [**Jewellery**](#-the-jewellery-box) · [**How it works**](#-how-the-try-on-works) · [**The judge**](#the-judge) · [**Results**](#results)
 
-## What it returns
+</div>
+
+## ✨ What you get
+
+| | |
+|---|---|
+| 🎥 **Live camera try-on** | Rings, bracelets, earrings, necklaces, nose pins, bindis and maang tikkas, one at a time or as a full set |
+| 🪷 **32 original 3D designs** | Jhumkas, chandbalis, kundan choker, temple coins, rani haar, mangalsutra, meenakari kada, matha patti and more |
+| 🖐️ **Realistic covering** | Fingers, face, raised hands and hair hide what should be hidden |
+| 👂 **Our own earlobe model** | Median miss 2.3 mm on front-facing ears of unseen people ([details](#-how-the-try-on-works)) |
+| 🔒 **Private** | Tracking and drawing run in your browser; the camera picture stays on your computer |
+| ⚖️ **A judge** | A fine-tuned Qwen3.5-2B that says whether a try-on picture sits right, and why not |
+
+## 🚀 Quick start
+
+```bash
+git clone https://github.com/aishwaryanevrekar/tryon-judge.git
+cd tryon-judge
+uv run web.py          # opens the try-on; allow the camera
+```
+
+You need [uv](https://docs.astral.sh/uv/) and a webcam. The tracking models download on the first run. **Ask the judge** also needs the trained
+adapter, which is not published; everything else works without it.
+
+## 💍 The jewellery box
+
+![All 32 designs: necklaces, earrings, rings, bracelets, maang tikkas, nose pins and bindis](docs/images/catalogue.png)
+
+Every piece is built from simple shapes in [web/index.html](web/index.html). They are original designs in familiar styles, not copies of any
+shop's products. Switch between gold, silver, rose gold and black, and ruby, emerald, sapphire, diamond or no stone.
+
+## 🧠 How the try-on works
+
+```mermaid
+flowchart LR
+    A[Camera frame] --> B[Hand, face and shoulder points]
+    A --> C[Hair and skin outline]
+    A --> D[Earlobe model]
+    B --> E[Place, size and turn each 3D piece]
+    C --> E
+    D --> E
+    E --> F[Hide what is behind fingers, face, hands and hair]
+    F --> G[Picture on screen]
+```
+
+* **Tracking:** MediaPipe models on the graphics chip, smoothed with a One Euro filter. In a test with a recorded camera feed in Chrome on an
+  M4 Mac it ran at about 30 frames a second on face pieces and 40 on hands.
+* **Earlobes:** a MobileNetV4 model ([ear/train_ear.py](ear/train_ear.py)) corrects the position. On 27 front-facing ears of people it had not
+  seen, its median miss was 2.3 mm against 9.4 mm for the old fixed offset (marks made by one reader; millimetres assume a face 140 mm wide).
+  Its weights and the marks are not in this repository; without them the page uses a fixed offset.
+* **Fit:** the necklace follows the shoulders and stays below the jaw, the bracelet fits itself to the wrist's outline when it can find the edges,
+  and a ring shows only its band when the palm faces the camera.
+* **Debug view:** tick **Show tracked points** to see the points and the frame rate.
+
+**Not yet good:** neck and wrist have no trained model of their own, nose pin positions are estimates, and the judge learned from flat drawn
+jewellery, so **its verdicts on these 3D pieces are not reliable**.
+
+## The judge
+
+A small vision-language model that looks at a try-on picture, says pass or fail, names the fault and boxes it.
+
+### What it returns
 
 ```json
 {"verdict": "fail", "defects": ["floating_offset", "missing_occlusion"], "bbox": [543, 354, 647, 426],
@@ -34,7 +96,7 @@ The jewellery and its faults are drawn onto the photos by this project's code. N
 
 *Examples from the round 1 generator, which draws the whole scene. The real photos are not in this repository.*
 
-## How it works
+### How the judge was trained
 
 1. **Photos.** Hands, ears, necks and faces from [11K Hands](https://sites.google.com/view/11khands), [HaGRID](https://github.com/hukenovs/hagrid)
    and [Open Images](https://storage.googleapis.com/openimages/web/index.html), each with the point where the jewellery belongs ([synth/pools.py](synth/pools.py)).
@@ -87,30 +149,6 @@ worst, at 68.7 % accuracy. The likely cause is that 4,323 of the 4,363 ring and 
 
 **Next:** ring and bracelet training photos are now turned by random angles. The model has not been retrained yet, so whether this fixes it is unknown.
 
-## Live try-on
-
-```bash
-uv run web.py                  # opens a page; allow the camera
-```
-
-A camera try-on with seven products and several designs each, including jhumkas, chandbalis, a kundan choker, a temple coin necklace, a rani haar,
-a meenakari kada and a matha patti. **Full set** puts everything on at once; the ring and bracelet join when a hand is in view. The 3D pieces are
-original models built from simple shapes in [web/index.html](web/index.html), not copies of any shop's products.
-
-* **Tracking:** MediaPipe hand, face, pose and outline models on the graphics chip, smoothed with a One Euro filter.
-* **Earlobes:** a small model of our own (MobileNetV4, [ear/train_ear.py](ear/train_ear.py)) corrects the position. On 27 front-facing ears of
-  people it had not seen, its median miss was 2.3 mm against 9.4 mm for a fixed offset from the face points (marks made by one reader;
-  millimetres assume a face 140 mm wide). Its weights and the marks are not in this repository; without them the page uses the offset.
-* **Fit:** the necklace follows the shoulders and stays below the jaw, the bracelet fits itself to the wrist's outline, and a ring shows only
-  its band when the palm faces the camera.
-* **What is in front:** fingers hide the back of rings and bracelets, the face and a raised hand hide pieces behind them, and hair covers
-  earrings and necklaces.
-* **See what is tracked:** tick **Show tracked points** for the points and the frame rate.
-* **Private:** tracking and drawing run in the browser (the libraries load from jsDelivr). Your camera picture stays on your computer.
-
-It works without the trained adapter; only **Ask the judge** needs it. The judge learned from flat drawn jewellery, so **its verdicts on these 3D pieces
-are not reliable**: in a test it called a correctly placed 3D ring faulty. Nose pin positions are estimated from face points.
-
 ## Judge a picture
 
 ```bash
@@ -124,7 +162,7 @@ model once (about 4.5 GB), and pictures stay on your computer.
 To run something without the adapter, the [drawn-picture pipeline](docs/drawn_pipeline.md) makes data, trains a CNN baseline and has a Colab
 notebook for the LoRA. The tests need no model downloads: `pip install torch torchvision -r requirements-dev.txt && pytest`.
 
-## Limits
+## Limits of the judge
 
 * The jewellery is drawn by one renderer. Real try-on apps can fail in other ways, such as lighting or jitter.
 * There is no test set labelled by people.
@@ -140,6 +178,7 @@ notebook for the LoRA. The tests need no model downloads: `pip install torch tor
 | `baseline/` | CNN baselines |
 | `eval/`, `core/` | Metrics, reports, the output format |
 | `web.py`, `web/` | Live try-on in the browser |
+| `ear/` | The earlobe model's training script |
 | `demo.py`, `app.py` | Judging demo, and a simpler Gradio app |
 | `reports/`, `docs/` | Results, [every job with its cost](docs/run_log.md), [round 1](reports/round1/report.md) |
 
@@ -160,3 +199,11 @@ notebook for the LoRA. The tests need no model downloads: `pip install torch tor
 Code: MIT, © 2026 Aishwarya Nevrekar ([CITATION.cff](CITATION.cff)). Each photo source has its own terms: 11K Hands is for reasonable academic
 fair use, HaGRID uses a variant of CC BY-SA 4.0, and Open Images lists its photos as CC BY 2.0 and its annotations as CC BY 4.0. The base model
 keeps its own licence.
+
+---
+
+<div align="center">
+
+If this is useful or interesting, a ⭐ helps other people find it.
+
+</div>
