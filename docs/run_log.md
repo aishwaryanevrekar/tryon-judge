@@ -1,7 +1,7 @@
 # Run log
 
 Hugging Face Jobs, account aishwaryanevrekar. Costs are run time multiplied by the hourly price, so they are estimates and not a bill.
-Total since 22 December 2026: about $6.24 of the $18.50 limit. The total includes about $0.28 for other projects' jobs, which are paused.
+Total since 22 December 2026: about $6.25 of the $18.50 limit. The total includes about $0.28 for other projects' jobs, which are paused.
 
 | Job | What it did | Hardware | Ran for | Cost | Outcome |
 |---|---|---|---|---|---|
@@ -12,6 +12,8 @@ Total since 22 December 2026: about $6.24 of the $18.50 limit. The total include
 | 6b2bef97b24e6835cb61d59f | Round 2 short trial | a10g-small | 17.1 min | $0.29 | Every step worked |
 | 6b2bf5041ba84414f28cba87 | Round 2 full run, first try | rtx-pro-6000 | about 44 min | $2.02 | Cancelled: CNN scoring got stuck, fixed |
 | 6b2bffd01ba84414f28cc6ff | Round 2 full run (v2-full2) | rtx-pro-6000 | 58.4 min | $2.68 | Completed, scores below |
+| 6b2d5f1eb24e6835cb64eaf4 | Drew the round 2 trial pictures with turned hands | cpu-upgrade | 1.2 min | under $0.01 | Done |
+| 6b2d5f971ba84414f28f9102 | Drew the full picture set with turned hands (frames_round2.tar) | cpu-upgrade | 25.8 min | $0.01 | Done, not trained yet |
 
 ## Round 2 scores (run v2-full2)
 
